@@ -54,6 +54,12 @@ test(
     admin.emit('control', { type: 'density', count: 200 }, () => {})
     const next = await changed
     assert.equal(next.round, a.round + 1)
+    const followed = frame(output, (s) => s.camera.target === 'Cam')
+    admin.emit('control', { type: 'driver', name: 'Cam' }, () => {})
+    assert.equal((await followed).camera.mode, 'drone')
+    const steady = frame(output, (s) => !s.camera.shake)
+    admin.emit('control', { type: 'shake', enabled: false }, () => {})
+    await steady
     output.disconnect()
     const frozen = frame(admin, (s) => s.paused)
     admin.emit('control', { type: 'pause' }, () => {})

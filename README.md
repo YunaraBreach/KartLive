@@ -1,6 +1,6 @@
 # KartLive · Pixel City
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.1.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.2.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -21,6 +21,24 @@ Si le dépôt est déjà cloné, ouvrir un terminal dans son dossier et commence
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Caméras et moments forts · v0.2.0
+
+Dans **Caméra**, choisis le cadrage de la régie et du flux de diffusion. La course continue pendant les changements de vue.
+
+| Mode | Ce que voit le public |
+| --- | --- |
+| **Auto** | Le circuit entier puis des gros plans de quelques secondes sur les remontées, duels, changements de leader, turbos et le sprint final. |
+| **Circuit** | La piste entière, même si un pilote active un bonus. |
+| **Drone** | Un suivi vertical qui conserve l’orientation du circuit. |
+| **Poursuite** | Un zoom plus serré qui tourne avec le kart et montre le prochain virage. |
+
+- Dans **Suivre**, choisis la tête de course ou un pilote, humain simulé ou bot. Choisir un pilote depuis Auto ou Circuit active le drone. Le suivi reste actif jusqu’au changement de mode. Si le pilote quitte la grille, la caméra revient sur le leader.
+- **Secousses** active ou coupe les vibrations des plans rapprochés. Elles s’accentuent légèrement pendant un turbo. Le classement et la mini-carte restent fixes.
+- En **Auto**, essaie **Repérer**, puis **Rose**. Le premier déclenche un plan aérien et le second une poursuite. Les commandes simulées peuvent interrompre un plan automatique. Le mode **Circuit** permet de garder une vue stable à tout moment.
+- Le serveur conserve le mode, la cible et les secousses pendant les relances de course. Un redémarrage du serveur rétablit le mode Auto.
+
+Les karts ont trois carrosseries, des phares et des traînées colorées. Les effets de dérapage, les pétales, les enseignes animées et les confettis sont dessinés localement. Les différences de carrosserie sont purement visuelles.
 
 ## Règles du prototype
 
@@ -48,6 +66,7 @@ Le simulateur permet de rejouer les effets librement pour les tester. Les turbos
 
 - `src/components/` contient la vue de diffusion et la régie Vue 3.
 - `src/game/` contient la scène Phaser, le circuit et les sprites dessinés en code.
+- `server/director.ts` choisit les temps forts pour tous les écrans. `src/game/camera.ts` calcule le cadrage et les transitions.
 - `server/race.ts` gère les manches, les trajectoires et le classement à 30 pas par seconde.
 - `server/live.ts` transmet 15 états par seconde via Socket.IO. Le client interpole les positions.
 - `shared/protocol.ts` définit les événements et les contrôles acceptés.

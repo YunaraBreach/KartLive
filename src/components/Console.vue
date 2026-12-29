@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import CameraControls from './CameraControls.vue'
+import { version } from '../../package.json'
 import { actions, colors, densities } from '../../shared/protocol'
 import type { Command } from '../../shared/protocol'
 import { connected, drivers, error, send, snapshot as race, timer } from '../session'
@@ -37,7 +39,7 @@ function submit() {
   <section class="panel">
     <header>
       <div>
-        <span class="overline">KARTLIVE &nbsp; / &nbsp; V0.1.0</span>
+        <span class="overline">KARTLIVE &nbsp; / &nbsp; V{{ version }}</span>
         <h1>Régie locale</h1>
       </div>
       <a href="/" target="_blank" rel="noopener">Voir le flux ↗</a>
@@ -69,6 +71,7 @@ function submit() {
           <button @click="send({ type: 'restart' })">↻ Relancer</button>
         </div>
       </section>
+      <CameraControls />
       <section class="card">
         <div class="row">
           <h2>Simuler le chat</h2>
@@ -148,10 +151,10 @@ function submit() {
 
 <style scoped>
 .panel {
-  width: min(410px, 100%);
+  width: min(418px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 header,
 .row,
@@ -172,7 +175,7 @@ h1 {
 }
 fieldset {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   border: none;
   padding: 0;
   margin: 0;
@@ -182,7 +185,7 @@ fieldset {
   background: #18162d;
   border: 1px solid #373252;
   border-radius: 18px;
-  padding: 20px;
+  padding: 14px 18px;
   box-shadow: 0 10px 24px #06051c33;
 }
 h2 {
@@ -214,7 +217,7 @@ h2 {
   color: var(--yellow);
 }
 .density {
-  margin-top: 16px;
+  margin-top: 10px;
   font-size: 14px;
   color: #dfdbf2;
 }
@@ -239,13 +242,13 @@ h2 {
 .buttons {
   display: flex;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 10px;
 }
 .buttons button {
   flex: 1;
 }
 .powers button {
-  padding: 12px 4px;
+  padding: 10px 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -262,11 +265,11 @@ footer {
   line-height: 1.55;
 }
 p {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
 }
 .join,
 .chatline {
-  margin-top: 15px;
+  margin-top: 10px;
 }
 .join label {
   position: relative;
@@ -306,7 +309,7 @@ input::placeholder {
   background: #a2fffe;
 }
 .driver {
-  margin-top: 16px;
+  margin-top: 10px;
   font-size: 15px;
   color: #f1eeff;
 }

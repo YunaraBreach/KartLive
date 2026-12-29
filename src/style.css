@@ -71,10 +71,14 @@ main {
 }
 .studio {
   gap: clamp(22px, 5vw, 84px);
-  padding: 24px;
+  padding: 18px;
 }
 .studio .stream {
-  width: min(415px, 43vw, max(360px, calc(56.25vh - 28px)));
+  position: sticky;
+  top: 16px;
+  align-self: flex-start;
+  margin-block: auto;
+  width: min(448px, 43vw, max(360px, calc(56.25vh - 22px)));
   border-radius: 18px;
   box-shadow:
     0 0 0 1px #544175,
@@ -86,6 +90,8 @@ main {
     flex-direction: column;
   }
   .studio .stream {
+    position: static;
+    align-self: center;
     width: min(100%, 385px, 49vh);
   }
 }

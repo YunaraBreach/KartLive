@@ -1,0 +1,135 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { colors } from '../../shared/protocol'
+import { locate, path } from '../game/track'
+import { drivers, snapshot } from '../session'
+
+const shot = computed(() => snapshot.value?.camera.shot)
+const driver = computed(() => drivers.value[shot.value?.id ?? -1])
+const position = computed(() => (snapshot.value?.order.indexOf(shot.value?.id ?? -1) ?? -1) + 1)
+const labels = {
+  lead: 'En tête',
+  turbo: 'Turbo',
+  finish: 'Sprint final',
+  lightning: 'Éclair',
+  manual: 'Suivi pilote',
+  spot: 'Zoom pilote',
+  duel: 'Duel en tête',
+  climb: 'Dépassement',
+}
+const reason = computed(() => {
+  const s = shot.value
+  if (!s) return ''
+  if (s.kind === 'climb' && s.gain > 1) return 'Remontée +' + s.gain
+  return labels[s.kind]
+})
+const dots = computed(() => {
+  const state = snapshot.value
+  if (!state || !shot.value) return []
+  return state.motion.map(([p], i) => ({ ...locate(p, 0), id: i }))
+})
+const dot = computed(() => dots.value[shot.value?.id ?? -1])
+</script>
+
+<template>
+  <div
+    v-if="shot && driver && dot"
+    class="shot"
+    :data-view="shot.view"
+    :style="{ '--car': colors[driver.color] }"
+  >
+    <div class="strap">
+      <div class="scene-title">
+        {{ shot.view === 'drone' ? 'Drone' : 'Poursuite' }} <span>/</span> {{ reason }}
+      </div>
+      <div class="identity">
+        <b
+          >{{ position }}<small>{{ position === 1 ? 'er' : 'e' }}</small></b
+        ><span>{{ driver.name }}</span>
+      </div>
+    </div>
+    <svg viewBox="-16 -8 392 420" class="map" role="img" aria-label="Position sur le circuit">
+      <path :d="path" stroke="#484568" stroke-width="33" fill="none" />
+      <path :d="path" stroke="#a49bcb" stroke-width="9" fill="none" />
+      <path d="M25 202h46" stroke="white" stroke-width="11" />
+      <circle v-for="p in dots" :key="p.id" :cx="p.x" :cy="p.y" r="8" fill="#c7bfed" />
+      <circle :cx="dot.x" :cy="dot.y" r="36" stroke="#141329" stroke-width="12" fill="var(--car)" />
+      <circle :cx="dot.x" :cy="dot.y" r="12" fill="#15112c" />
+    </svg>
+  </div>
+</template>
+
+<style scoped>
+.shot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 10cqw #10082190;
+}
+.map {
+  position: absolute;
+  right: 2.4cqw;
+  top: 2.5cqw;
+  width: 18cqw;
+  background: #0d0924db;
+  border: 1px solid #ccc9ff55;
+  border-radius: 2cqw;
+  padding: 0.85cqw;
+}
+.strap {
+  position: absolute;
+  top: 3cqw;
+  left: 2.5cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  filter: drop-shadow(0 0.6cqw 0.8cqw #0d022560);
+}
+.scene-title {
+  font: 700 3.35cqw 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: 0.23cqw;
+  background: var(--car);
+  color: #110f28;
+  padding: 0.6cqw 2cqw;
+  border-radius: 0.9cqw 0.9cqw 0.9cqw 0;
+}
+.scene-title span {
+  opacity: 0.55;
+  margin: 0 0.6cqw;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  background: #0f0b25f7;
+  border-radius: 0 0 1.1cqw 1.1cqw;
+  padding: 1cqw 2.4cqw 1.3cqw;
+  gap: 2.2cqw;
+  font: italic 900 5cqw 'Exo 2';
+}
+.identity span {
+  max-width: 44cqw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.identity b {
+  color: var(--car);
+  font-weight: 900;
+}
+.identity small {
+  font-size: 3cqw;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .strap,
+  .map {
+    animation: appear 0.24s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(-1.5cqw);
+    }
+  }
+}
+</style>

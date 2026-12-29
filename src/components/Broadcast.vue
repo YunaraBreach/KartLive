@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { colors, laps } from '../../shared/protocol'
 import { snapshot as race, drivers, timer, connected } from '../session'
 import Track from './Track.vue'
+import ShotOverlay from './ShotOverlay.vue'
 
 const top = computed(
   () =>
@@ -33,28 +34,58 @@ const lap = computed(() => {
       </div>
       <div class="playfield">
         <Track />
+        <ShotOverlay v-if="connected && race?.stage === 'race' && !race.paused" />
         <div v-if="!connected" class="cover">Connexion…</div>
         <div v-else-if="race?.paused" class="cover">Pause</div>
         <div v-else-if="race?.stage === 'grid'" class="cover starting">
-          <small>COURSE {{ race.round }}</small>
-          <strong>{{ Math.ceil(race.remaining) }}</strong>
+          <div class="tree">
+            <small>COURSE {{ race.round }}</small>
+            <div class="lamps">
+              <i v-for="i of 3" :key="i" :class="{ lit: race.remaining <= 4 - i }"></i>
+            </div>
+          </div>
+          <strong :key="Math.ceil(race.remaining)">{{ Math.ceil(race.remaining) }}</strong>
         </div>
         <div v-else-if="race?.stage === 'podium'" class="cover podium">
           <small>COURSE {{ race.round }}</small>
+          <div class="confetti">
+            <i
+              v-for="n of 44"
+              :key="n"
+              :style="{
+                left: ((n * 47) % 100) + '%',
+                background: colors[n % colors.length],
+                animationDelay: -n * 0.19 + 's',
+                animationDuration: 2.1 + (n % 13) * 0.17 + 's',
+              }"
+            ></i>
+          </div>
           <strong>ARRIVÉE !</strong>
           <div v-for="(pilot, i) in top" :key="i" :style="{ color: colors[pilot.color] }">
             {{ i + 1 }}. {{ pilot.name }}
           </div>
           <small>Départ dans {{ Math.ceil(race.remaining) }} s</small>
         </div>
-        <div v-else-if="race?.lightning" class="lightning"></div>
+        <svg v-else-if="race?.lightning" class="lightning" viewBox="0 0 360 404">
+          <path
+            d="M97 -2l33 43-7 11 43 37-29 -4 40 51-23-8 43 76-14-58 14 6-29-47 20 7-34-40 7-14-39-60"
+            fill="#dcfeff"
+          />
+          <path
+            d="M143 81L90 99l5 8-53 40m127-32 58-12-7-8 55-17"
+            stroke="#adfaff"
+            fill="none"
+            stroke-width="2"
+          />
+        </svg>
+        <div v-else-if="race?.stage === 'race' && race.elapsed < 0.75" class="go">GO !</div>
       </div>
       <div class="footer">
         <div class="leaders">
           <div v-for="(pilot, i) in top" :key="i" class="leader">
             <b>0{{ i + 1 }}</b>
             <i :style="{ background: colors[pilot.color] }"></i>
-            <span>{{ pilot.name }}</span>
+            <span :key="pilot.name">{{ pilot.name }}</span>
           </div>
         </div>
         <div class="cta">
@@ -193,7 +224,7 @@ const lap = computed(() => {
   font: 400 4cqw 'Press Start 2P';
 }
 .cover.starting {
-  background: none;
+  background: #07021c45;
   text-shadow: 0 1cqw 0 #200831;
 }
 .cover small {
@@ -210,7 +241,7 @@ const lap = computed(() => {
 .starting strong {
   font-size: 16cqw;
 }
-.podium div {
+.podium > div:not(.confetti) {
   margin: 2cqw 0;
   font: 900 italic 6cqw 'Exo 2';
 }
@@ -296,5 +327,118 @@ const lap = computed(() => {
 }
 .news b {
   margin-right: 1.3cqw;
+}
+
+.tree {
+  background: #110d2a;
+  border: 0.5cqw solid #77639f;
+  border-radius: 2cqw;
+  box-shadow: 0 1.4cqw 0 #070613;
+}
+.tree small {
+  display: block;
+  padding: 1.6cqw 3cqw;
+  border-radius: 2cqw;
+}
+.lamps {
+  display: flex;
+  justify-content: center;
+  gap: 2.4cqw;
+  padding: 0 4cqw 2.8cqw;
+}
+.lamps i {
+  width: 5.8cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #34233e;
+  box-shadow: inset 0 0.6cqw #060415;
+}
+.lamps i.lit {
+  background: #ff3259;
+  box-shadow:
+    inset 0 -0.8cqw #c51c56,
+    0 0 4cqw #ff3849;
+}
+.go {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--cyan);
+  font: 400 14cqw 'Press Start 2P';
+  text-shadow: 0 2cqw #19102d;
+  pointer-events: none;
+}
+.lightning {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 6px #74fcff);
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  width: 1.3cqw;
+  height: 2.1cqw;
+}
+.cover {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .confetti i {
+    animation: drift linear infinite;
+  }
+  @keyframes drift {
+    from {
+      transform: translate(-3cqw, -3cqw) rotate(0);
+    }
+    to {
+      transform: translate(5cqw, 118cqw) rotate(560deg);
+    }
+  }
+  .starting strong,
+  .podium strong,
+  .go {
+    animation: pop 0.25s ease-out;
+  }
+  @keyframes pop {
+    from {
+      transform: scale(1.35);
+      opacity: 0;
+    }
+  }
+  .lightning {
+    animation: pulse 0.45s ease-out both;
+  }
+  @keyframes pulse {
+    from {
+      opacity: 0.9;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  .news {
+    animation: news 0.3s ease-out;
+  }
+  @keyframes news {
+    from {
+      opacity: 0.2;
+      transform: translateX(-1.6cqw);
+    }
+  }
+  .leader span {
+    animation: swap 0.22s ease-out;
+  }
+  @keyframes swap {
+    from {
+      transform: translateY(1.3cqw);
+      color: var(--cyan);
+    }
+  }
 }
 </style>

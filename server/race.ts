@@ -1,3 +1,4 @@
+import { Director } from './director.ts'
 import { boxes, laps, tick, validControl } from '../shared/protocol.ts'
 import type { Activity, Density, Driver, Snapshot, Stage } from '../shared/protocol.ts'
 
@@ -55,6 +56,7 @@ const rounded = (t: number) => Math.round(t * 1000) / 1000
 
 export class Race {
   drivers: Driver[] = []
+  private readonly director = new Director()
   private cars: Kart[] = []
   private order: number[] = []
   private activity: Activity[] = []
@@ -98,6 +100,7 @@ export class Race {
       if (!taken.has(next.name.toLowerCase())) racers.push(next)
     }
     this.drivers = racers
+    this.director.reset(racers)
     this.round++
     this.stage = 'grid'
     this.elapsed = 0
@@ -136,6 +139,10 @@ export class Race {
   control(input: unknown): string | undefined {
     if (!validControl(input)) return 'Commande ou pseudo invalide.'
     switch (input.type) {
+      case 'view':
+      case 'shake':
+      case 'driver':
+        return this.director.set(input, this.drivers, this.elapsed)
       case 'restart':
         this.start(this.cars.length)
         return
@@ -159,6 +166,7 @@ export class Race {
       if (this.drivers[id].bot) {
         this.drivers = this.drivers.slice()
         this.drivers[id] = { ...this.drivers[id], name, bot: false }
+        this.director.checkTarget(this.drivers)
       }
     }
     if (id < 0 || this.drivers[id].bot) return 'Tape !play pour rejoindre la course.'
@@ -188,6 +196,7 @@ export class Race {
         this.lightningUntil = this.elapsed + 0.45
         message = 'Éclair • Peloton ralenti'
     }
+    this.director.onCommand(this.elapsed, id, command)
     this.notify(driver.name, message, driver.color)
   }
 
@@ -265,6 +274,7 @@ export class Race {
 
     this.elapsed += tick
     this.advanceCars()
+    this.director.update(this.elapsed, this.order, this.cars)
     const first = this.cars[this.order[0]]
     if (first.progress >= laps) {
       this.stage = 'podium'
@@ -295,6 +305,7 @@ export class Race {
         this.elapsed < c.slowUntil ? 2 : this.elapsed < c.turboUntil ? 1 : 0,
       ]),
       order: [...this.order],
+      camera: this.director.state(this.stage, this.drivers, this.order[0]),
       focus: this.focusUntil > this.elapsed ? this.focusId : null,
       boxes: this.boxTimes.map((t) => t <= this.elapsed),
       lightning: this.lightningUntil > this.elapsed,

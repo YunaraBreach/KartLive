@@ -6,7 +6,31 @@ export const snapshotInterval = 2 * tick
 export const actions = ['!play', '!me', '!boost', '!rose', '!eclair'] as const
 export type Command = (typeof actions)[number]
 
+export const cameraModes = ['auto', 'wide', 'drone', 'chase'] as const
+export type CameraMode = (typeof cameraModes)[number]
+export type CameraAction =
+  | { type: 'view'; mode: CameraMode }
+  | { type: 'shake'; enabled: boolean }
+  | { type: 'driver'; name: string | null }
+
+export type Shot = {
+  id: number
+  view: 'drone' | 'chase'
+  kind: 'manual' | 'lead' | 'climb' | 'turbo' | 'finish' | 'spot' | 'lightning' | 'duel'
+  gain: number
+  since: number
+  until: number | null
+}
+
+export type CameraState = {
+  mode: CameraMode
+  target: string | null
+  shake: boolean
+  shot: Shot | null
+}
+
 export type Control =
+  | CameraAction
   | { type: 'density'; count: Density }
   | { type: 'restart' | 'pause' | 'resume' }
   | { type: 'chat'; name: string; command: Command }
@@ -24,6 +48,7 @@ export interface Snapshot {
   elapsed: number
   motion: Motion[]
   order: number[]
+  camera: CameraState
   focus: number | null
   boxes: boolean[]
   lightning: boolean
@@ -67,6 +92,15 @@ export const colors = [
 export function validControl(value: unknown): value is Control {
   if (!value || typeof value !== 'object' || !('type' in value)) return false
   switch (value.type) {
+    case 'view':
+      return 'mode' in value && cameraModes.some((mode) => mode === value.mode)
+    case 'driver':
+      return (
+        'name' in value &&
+        (value.name === null || (typeof value.name === 'string' && value.name.length <= 28))
+      )
+    case 'shake':
+      return 'enabled' in value && typeof value.enabled === 'boolean'
     case 'density':
       return 'count' in value && densities.some((n) => value.count === n)
     case 'pause':

@@ -1,10 +1,6 @@
-import { path, locate } from './track'
+export type Pen = CanvasRenderingContext2D
 
-type Pen = CanvasRenderingContext2D
-const pink = '#ff4bae'
-const mint = '#5cfafa'
-
-function sheet(w: number, h: number, scale = 1) {
+export function sheet(w: number, h: number, scale = 1) {
   const canvas = document.createElement('canvas')
   canvas.width = w * scale
   canvas.height = h * scale
@@ -13,12 +9,12 @@ function sheet(w: number, h: number, scale = 1) {
   return { canvas, pen }
 }
 
-function box(c: Pen, x: number, y: number, w: number, h: number, color: string) {
+export function box(c: Pen, x: number, y: number, w: number, h: number, color: string) {
   c.fillStyle = color
   c.fillRect(x, y, w, h)
 }
 
-function sprite(
+export function sprite(
   c: Pen,
   x: number,
   y: number,
@@ -33,249 +29,153 @@ function sprite(
   })
 }
 
-export function kart(color: string) {
-  const { canvas, pen } = sheet(20, 14)
+export function halo(c: Pen, x: number, y: number, radius: number, color: string) {
+  const g = c.createRadialGradient(x, y, 0, x, y, radius)
+  g.addColorStop(0, color)
+  g.addColorStop(1, color.slice(0, 7) + '00')
+  c.fillStyle = g
+  c.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+}
+
+// All karts face east. Render at 2x so helmets, wheels and spoilers stay
+// legible when the camera drops down to a single driver.
+export function kart(color: string, model: number) {
+  const { canvas, pen: c } = sheet(64, 28, 2)
+  c.translate(18, 4)
+  // Paint headlamps into the sprite once, not as 400 per-frame gradients.
+  const beams = c.createLinearGradient(22, 0, 45, 0)
+  beams.addColorStop(0, '#e1faff7a')
+  beams.addColorStop(1, '#b3e8ff00')
+  c.fillStyle = beams
+  for (const y of [7, 13]) {
+    c.beginPath()
+    c.moveTo(24, y - 1)
+    c.lineTo(45, y - 5)
+    c.lineTo(45, y + 5)
+    c.lineTo(24, y + 1)
+    c.fill()
+  }
+  halo(c, 12, 10, 14, color + '63')
+  const r = (x: number, y: number, w: number, h: number, f: string) => box(c, x, y, w, h, f)
+  const black = '#08081a',
+    white = '#f6ffff'
+  const dark = '#10092c72'
+  const speedster = model === 1
+  const wide = model === 2
+  r(2, 5, 24, 12, '#07061890')
+  r(4, 17, 19, 2, '#07061877')
+  r(4, 5, 20, 10, black)
+  for (const y of [1, 13]) {
+    for (const x of [4, 18]) {
+      r(x, y, 6, 6, black)
+      r(x + 1, y + 1, 4, 4, '#282943')
+      r(x + 1, y + 1, 4, 1, '#595875')
+      r(x + 2, y, 1, 6, '#0e122799')
+      r(x + 3, y + 3, 2, 1, '#111122')
+    }
+  }
+  // Bodywork and two side pods.
+  r(3, 6, 21, 8, color)
+  r(5, 12, 17, 2, dark)
+  for (const y of [3, 14]) {
+    r(9, y - 1, 9, 4, black)
+    r(9, y, 9, 3, color)
+    r(9, y, 8, 1, '#ffffff8a')
+    r(9, y + 2, 9, 1, dark)
+    r(11, y, 1, 2, white)
+    if (wide) r(13, y, 1, 2, white)
+  }
+  r(2, wide ? 1 : 3, 3, wide ? 18 : 14, black)
+  r(2, wide ? 1 : 3, 2, wide ? 18 : 14, color)
+  r(2, 4, 1, 12, white)
+  for (const y of [5, 13]) {
+    r(3, y, 2, 2, '#ff3159')
+    r(3, y, 1, 1, '#ffead3')
+  }
+  if (speedster) {
+    r(22, 4, 3, 12, black)
+    r(23, 4, 2, 12, color)
+    r(17, 9, 10, 2, white)
+  } else {
+    r(22, 5, 4, 10, black)
+    r(22, 6, 4, 8, color)
+    r(24, 7, 3, 6, color)
+    r(18, 9, 8, wide ? 3 : 2, wide ? black : white)
+  }
+  r(23, 6, 2, 2, white)
+  r(23, 12, 2, 2, white)
+  r(7, 6, 12, 8, black)
+  r(6, 7, 3, 6, '#3f465f')
+  r(6, 8, 3, 1, black)
+  r(6, 11, 3, 1, black)
   sprite(
-    pen,
-    0,
-    0,
+    c,
+    9,
+    5,
     [
-      '..bbbb.......bbbb...',
-      'ccbddb.......bddb...',
-      'wcbddbcccccccbddbc..',
-      'ccbbbbcccccccbbbbcw.',
-      'dc.cccbbbbbbccccccw.',
-      'dccccbcwwwcbwdccccc.',
-      'dccddbcwwcbbwdccc.cc',
-      'dccddbccdcbbwdccc.cc',
-      'dccccbcccccbwdccccc.',
-      'dc.cccbbbbbbccccccw.',
-      'ccbbbbcccccccbbbbcw.',
-      'wcbddbcccccccbddbc..',
-      'ccbddb.......bddb...',
-      '..bbbb.......bbbb...',
+      '...bbb....',
+      '..bwwwcb..',
+      '.bwcccpcb.',
+      'bwccccbbcb',
+      'bcccccbvbb',
+      'bccpccbvbb',
+      'bcccccbbcb',
+      '.bdccccdb.',
+      '..bddddb..',
+      '...bbbb...',
     ],
-    { c: color, b: '#090b1e', w: '#ffffff', d: '#373258' },
+    { b: black, w: white, c: color, d: '#54587b', v: '#94efff', p: wide ? '#10213b' : white },
   )
+  for (const y of [6, 14]) {
+    halo(c, 25, y, 4, '#e4faff9d')
+    halo(c, 2, y, 4, '#ff154a9d')
+  }
   return canvas
 }
 
 export function crate() {
-  const { canvas, pen } = sheet(32, 32)
-  pen.shadowColor = '#ffb520'
-  pen.shadowBlur = 7
-  box(pen, 9, 9, 14, 14, '#ffe140')
-  pen.shadowBlur = 0
+  const { canvas, pen: c } = sheet(32, 32, 2)
+  halo(c, 16, 16, 15, '#ffd728ad')
   sprite(
-    pen,
+    c,
     8,
     8,
     [
-      '..wwwwwwwwwwww..',
-      '.wwyyyyyyyyyyyw.',
-      'wwyyyyyyydddyyyy',
-      'wyyyyyyydddyyyyy',
-      'wyyyyyydddyyyyyy',
-      'wyyyyydddyyyyyyy',
-      'wyyyyddddddddyyy',
-      'wyyyddddddddyyyy',
-      'wyyyyyyydddyyyyy',
-      'wyyyyyydddyyooyo',
-      'wyyyyydddyyyooyo',
+      '..pwwwwwwwwwwp..',
+      '.pwyyyyyyyyyyyw.',
+      'pwywwyyyydddyyyp',
+      'wyyyyyyydddyyyyo',
+      'wyyyyyydddyyyyyo',
+      'wyyyyydddyyyyyyo',
+      'wyyyyddddddddyyo',
+      'wyyyddddddddyyyo',
+      'wyyyyyyydddyyyyo',
+      'wyyyyyydddyyyyyo',
+      'wyyyyydddyyyyyyo',
       'wyyyydddyyyyyyyo',
-      'wyyyddyyyyyyyyyo',
-      'yyyyyyyyyyyyyyyo',
-      '.yooooooooooooo.',
-      '..oooooooooooo..',
+      'wyyyddyyyyyywwyo',
+      'pyyyyyyyyyyyyyop',
+      '.poooooooooooop.',
+      '..pppppppppppp..',
     ],
-    { w: '#fffce7', y: '#ffe43a', o: '#ff881d', d: '#61226b' },
+    { w: '#fffde1', y: '#ffdf2d', o: '#ff8b23', p: '#822f4a', d: '#571844' },
   )
   return canvas
 }
 
 export function trail(color: string) {
-  const { canvas, pen } = sheet(44, 16)
-  const g = pen.createLinearGradient(0, 0, 44, 0)
+  const { canvas, pen: c } = sheet(64, 22, 2)
+  const g = c.createLinearGradient(0, 0, 60, 0)
   g.addColorStop(0, color + '00')
-  g.addColorStop(1, color)
-  pen.fillStyle = g
-  pen.fillRect(0, 3, 43, 10)
-  box(pen, 26, 4, 18, 2, '#fffdd5')
-  box(pen, 33, 10, 11, 2, '#fffdd5')
-  return canvas
-}
-
-function backdrop(c: Pen) {
-  // Seed the neighbourhood so a second browser and OBS get the same city.
-  let seed = 1938
-  const roll = (n: number) => {
-    seed = (seed * 16807) % 2147483647
-    return Math.floor((seed / 2147483647) * n)
+  g.addColorStop(0.7, color + 'c0')
+  g.addColorStop(1, '#f3ffff')
+  c.fillStyle = g
+  for (const y of [7, 15]) {
+    c.fillRect(1, y, 60, 1)
+    c.fillRect(13, y - 1, 48, 3)
+    c.fillRect(39, y - 2, 22, 5)
+    box(c, 49, y - 1, 13, 2, '#fff')
   }
-  const block = (x: number, y: number, w: number, h: number, f: string) => box(c, x, y, w, h, f)
-  block(0, 0, 360, 404, '#100f2b')
-  for (let y = -29; y < 425; y += 33) {
-    for (let x = -6; x < 370; x += 31) {
-      const w = 17 + roll(11)
-      const h = 12 + roll(8)
-      const left = x + roll(4)
-      const top = y + roll(6)
-      const hue = ['#553281', '#302969', '#433578', '#382556'][roll(4)]
-      block(left - 1, top - 1, w + 2, h + 13, '#171332')
-      block(left, top, w, h + 10, '#241a50')
-      block(left, top, w, h, hue)
-      block(left, top, w, 1, '#8262b9')
-      block(left + 2, top + 2, w - 4, h - 4, '#292054')
-      block(left + 3, top + 3, w - 6, h - 6, hue)
-      block(left + 5, top + 5, 6, 6, '#201941')
-      block(left + 5, top + 4, 6, 5, '#7561ad')
-      block(left + 6, top + 5, 4, 3, '#4b3882')
-      if (roll(3) === 0) block(left + w - 4, top + 3, 1, h - 5, pink)
-      for (let m = 2; m < w - 3; m += 4) {
-        for (let v = 2; v < 9; v += 4) {
-          const light = ['#a659b1', '#fd7bc7', '#ffe184', '#64bfea', '#463478', '#332968'][roll(6)]
-          block(left + m, top + h + v, 2, 2, light)
-        }
-      }
-    }
-  }
-  // Flowering trees, in clusters along the outside and around the infield.
-  for (const [x, y] of [
-    [4, 98],
-    [104, 96],
-    [233, 85],
-    [344, 153],
-    [99, 193],
-    [174, 193],
-    [310, 184],
-    [14, 307],
-    [255, 305],
-    [123, 302],
-    [352, 372],
-  ]) {
-    for (let j = 0; j < 5; j++) {
-      const tx = x + roll(27) - 13
-      const ty = y + roll(24) - 12
-      const w = 5 + roll(5)
-      block(tx - w, ty - w + 4, w * 2, w * 2, '#351647')
-      for (let u = -w; u <= w; u += 2) {
-        for (let v = -w; v <= w; v += 2) {
-          if (u * u + v * v > w * w + roll(18)) continue
-          const index = Math.max(0, Math.min(4, Math.floor(2.4 - (u + v) / w + roll(3) - 1)))
-          block(tx + u, ty + v, 3, 3, ['#591d67', '#902974', '#ce418e', '#f566aa', '#ffa2d3'][index])
-        }
-      }
-    }
-  }
-  // Infield billboards.
-  block(201, 168, 70, 40, '#1b1234')
-  block(203, 170, 66, 36, pink)
-  block(204, 171, 64, 34, '#331653')
-  block(206, 173, 60, 30, '#1b103e')
-  sprite(
-    c,
-    211,
-    176,
-    [
-      '.p........p.',
-      '.pp......pp.',
-      '.pwppppppwp.',
-      '.pppppppppp.',
-      'pppppppppppp',
-      'pppddppddppp',
-      'pwpddppddpwp',
-      'pppppwwppppp',
-      '.pppwwwwppp.',
-      '..pppppppp..',
-      '.bbppppppbb.',
-      '.bb......bb.',
-    ],
-    { p: '#fc70c5', d: '#41133b', w: '#fff8ef', b: mint },
-    2,
-  )
-  for (let i = 0; i < 3; i++) {
-    sprite(c, 239 + 8 * i, 181, ['xx..', '.xx.', '..xx', '.xx.', 'xx..'], { x: mint }, 2)
-  }
-  for (const [x, y] of [
-    [143, 83],
-    [156, 83],
-    [169, 83],
-    [181, 300],
-    [194, 300],
-    [207, 300],
-  ]) {
-    block(x - 1, y - 2, 14, 15, '#151337')
-    sprite(
-      c,
-      x,
-      y,
-      ['.wwww.', 'wrrrrw', 'wrrrrw', 'wrrrrw', 'wrrrrw', '.wwww.'],
-      { w: '#fea2dc', r: '#c43375' },
-      2,
-    )
-    block(x + 5, y + 2, 2, 8, '#fffa8a')
-  }
-}
-
-export function city() {
-  const { canvas, pen: c } = sheet(360, 404, 2)
-  backdrop(c)
-  const shape = new Path2D(path)
-  function line(width: number, color: string, dash: number[] = []) {
-    c.strokeStyle = color
-    c.lineWidth = width
-    c.setLineDash(dash)
-    c.stroke(shape)
-  }
-  line(68, '#140926')
-  c.shadowBlur = 19
-  c.shadowColor = '#ff189a'
-  line(62, '#ff38ae')
-  c.shadowBlur = 0
-  line(60, '#382963')
-  line(58, '#fff1ed', [8, 8])
-  line(57, '#ff56b8', [7, 9])
-  c.setLineDash([])
-  for (let i = 0; i < 12; i++) {
-    const p = locate(i / 12, 0)
-    c.save()
-    c.beginPath()
-    c.arc(p.x, p.y, 37, 0, Math.PI * 2)
-    c.clip()
-    c.shadowBlur = 11
-    c.shadowColor = mint
-    line(61, mint)
-    c.shadowBlur = 0
-    line(58, '#297797')
-    line(57, '#b8ffff', [7, 9])
-    c.restore()
-  }
-  line(54, '#191735')
-  line(52, '#32304e')
-  line(48, '#24233f')
-  line(33, '#23223e')
-  line(0.65, '#65628a', [5, 7])
-  c.setLineDash([])
-  for (let i = 0; i < 14; i++) {
-    for (let j = 0; j < 3; j++) {
-      box(c, 22 + i * 3.75, 196 + j * 4, 3.75, 4, (i + j) % 2 ? '#f5efff' : '#121226')
-    }
-  }
-  for (const t of [0.105, 0.257, 0.39, 0.615, 0.752, 0.93]) {
-    const p = locate(t, 0)
-    c.save()
-    c.translate(p.x, p.y)
-    c.rotate(p.angle)
-    c.lineWidth = 2
-    c.strokeStyle = '#65578c'
-    for (let x = -6; x <= 6; x += 6) {
-      c.beginPath()
-      c.moveTo(x - 3, -6)
-      c.lineTo(x + 1, 0)
-      c.lineTo(x - 3, 6)
-      c.stroke()
-    }
-    c.restore()
-  }
+  halo(c, 51, 11, 12, color + 'ab')
   return canvas
 }
