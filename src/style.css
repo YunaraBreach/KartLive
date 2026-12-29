@@ -1,0 +1,91 @@
+:root {
+  --cyan: #60ffed;
+  --pink: #ff519d;
+  --yellow: #ffe254;
+  font:
+    500 16px 'Exo 2',
+    sans-serif;
+  color: #faf8ff;
+  color-scheme: dark;
+  background: #0b0a1a;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+a {
+  background: #282443;
+  color: #f7f5ff;
+  border: 1px solid #413a61;
+  font:
+    700 14px 'Exo 2',
+    sans-serif;
+  border-radius: 9px;
+  padding: 11px 15px;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+button:hover,
+a:hover {
+  background: #383354;
+}
+button:active {
+  transform: translateY(1px);
+}
+:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 42% 34%, #282044 0%, transparent 67%), #0a0918;
+}
+.output .stream {
+  width: min(100vw, 56.25vh);
+  width: min(100vw, 56.25dvh);
+}
+.open-console {
+  display: none;
+  position: absolute;
+  right: 24px;
+  top: 24px;
+}
+@media (min-aspect-ratio: 11/10) and (min-width: 750px) {
+  .open-console {
+    display: block;
+  }
+}
+.studio {
+  gap: clamp(22px, 5vw, 84px);
+  padding: 24px;
+}
+.studio .stream {
+  width: min(415px, 43vw, max(360px, calc(56.25vh - 28px)));
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 1px #544175,
+    0 30px 65px #03010f99;
+}
+@media (max-width: 810px) {
+  .studio {
+    padding: 18px 12px 30px;
+    flex-direction: column;
+  }
+  .studio .stream {
+    width: min(100%, 385px, 49vh);
+  }
+}

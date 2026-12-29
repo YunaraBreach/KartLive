@@ -1,0 +1,31 @@
+{
+  "name": "kartlive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^22.12.0 || >=24.0.0" },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --import tsx --test tests/race.test.ts tests/live.test.ts",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.0",
+    "@fontsource/exo-2": "^6.0.0",
+    "@fontsource/press-start-2p": "^6.0.0",
+    "phaser": "^3.90.0",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.12.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vue-tsc": "^3.2.0"
+  }
+}

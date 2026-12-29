@@ -1,0 +1,68 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { io as connect } from 'socket.io-client'
+import type { Socket } from 'socket.io-client'
+import type { ClientEvents, ServerEvents, Snapshot } from '../shared/protocol'
+import { attachRace } from '../server/live'
+
+type Client = Socket<ServerEvents, ClientEvents>
+
+function frame(client: Client, match: (state: Snapshot) => boolean) {
+  return new Promise<Snapshot>((resolve) => {
+    function check(state: Snapshot) {
+      if (!match(state)) return
+      client.off('frame', check)
+      resolve(state)
+    }
+    client.on('frame', check)
+  })
+}
+
+test(
+  'diffusion et régie partagent la course, y compris après reconnexion',
+  { timeout: 8000 },
+  async (t) => {
+    const http = createServer()
+    const io = attachRace(http)
+    http.listen(0, '127.0.0.1')
+    await once(http, 'listening')
+    const address = http.address()
+    assert.ok(address && typeof address !== 'string')
+    const url = 'http://127.0.0.1:' + address.port
+    function open(origin = url): Client {
+      const client = connect(url, {
+        transports: ['websocket'],
+        extraHeaders: { Origin: origin },
+        reconnection: false,
+      })
+      t.after(() => {
+        client.close()
+      })
+      return client
+    }
+    t.after(async () => {
+      await io.close()
+    })
+
+    const output = open()
+    const admin = open()
+    const [a, b] = await Promise.all([frame(output, () => true), frame(admin, () => true)])
+    assert.equal(a.round, b.round)
+    const changed = frame(output, (s) => s.motion.length === 200)
+    admin.emit('control', { type: 'density', count: 200 }, () => {})
+    const next = await changed
+    assert.equal(next.round, a.round + 1)
+    output.disconnect()
+    const frozen = frame(admin, (s) => s.paused)
+    admin.emit('control', { type: 'pause' }, () => {})
+    const expected = await frozen
+    const restored = await frame(output.connect(), () => true)
+    assert.deepEqual(restored, expected)
+
+    const external = open('https://example.org')
+    await new Promise<void>((resolve) => external.once('connect_error', () => resolve()))
+    assert.equal(external.connected, false)
+  },
+)

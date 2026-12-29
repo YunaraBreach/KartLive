@@ -1,0 +1,358 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { actions, colors, densities } from '../../shared/protocol'
+import type { Command } from '../../shared/protocol'
+import { connected, drivers, error, send, snapshot as race, timer } from '../session'
+
+const alias = ref('Cam')
+const message = ref('')
+const id = computed(() =>
+  drivers.value.findIndex((p) => !p.bot && p.name.toLowerCase() === alias.value.trim().toLowerCase()),
+)
+const joined = computed(() => drivers.value.filter((d) => !d.bot))
+const active = computed(() => race.value?.stage !== 'podium')
+const position = computed(() => (race.value?.order.indexOf(id.value) ?? -1) + 1)
+const stage = computed(() => {
+  if (!connected.value || !race.value) return 'Reconnexion…'
+  if (race.value.paused) return 'En pause'
+  return { race: 'En course', grid: 'Départ', podium: 'Podium' }[race.value.stage]
+})
+
+function play(command: Command) {
+  send({ type: 'chat', name: alias.value.trim(), command })
+}
+
+function submit() {
+  const cmd = actions.find((a) => a === message.value.trim().toLowerCase())
+  if (!cmd) {
+    error.value = 'Commandes disponibles : ' + actions.join(', ')
+    return
+  }
+  play(cmd)
+  message.value = ''
+}
+</script>
+
+<template>
+  <section class="panel">
+    <header>
+      <div>
+        <span class="overline">KARTLIVE &nbsp; / &nbsp; V0.1.0</span>
+        <h1>Régie locale</h1>
+      </div>
+      <a href="/" target="_blank" rel="noopener">Voir le flux ↗</a>
+    </header>
+    <fieldset :disabled="!connected || !race">
+      <section class="card">
+        <div class="row">
+          <h2>Course {{ race?.round ?? '—' }}</h2>
+          <div class="status" :class="{ waiting: !connected || race?.paused }">{{ stage }}</div>
+        </div>
+        <div class="row density">
+          <span>Karts en piste</span>
+          <div class="choices">
+            <button
+              v-for="count in densities"
+              :key="count"
+              :aria-pressed="drivers.length === count"
+              @click="drivers.length !== count && send({ type: 'density', count })"
+            >
+              {{ count }}
+            </button>
+          </div>
+        </div>
+        <p>Changer le nombre de karts relance la course.</p>
+        <div class="buttons">
+          <button @click="send({ type: race?.paused ? 'resume' : 'pause' })">
+            {{ race?.paused ? '▶ Reprendre' : 'Ⅱ Pause' }}
+          </button>
+          <button @click="send({ type: 'restart' })">↻ Relancer</button>
+        </div>
+      </section>
+      <section class="card">
+        <div class="row">
+          <h2>Simuler le chat</h2>
+          <span class="count">{{ drivers.length - joined.length }} bots</span>
+        </div>
+        <p>Change de pseudo pour ajouter un pilote.</p>
+        <form class="row join" @submit.prevent="play(id < 0 ? '!play' : '!me')">
+          <label>
+            <span>@</span>
+            <input
+              v-model="alias"
+              maxlength="14"
+              placeholder="Pseudo"
+              aria-label="Pseudo du pilote"
+              list="racers"
+              autocomplete="off"
+              @input="error = ''"
+            />
+          </label>
+          <datalist id="racers">
+            <option v-for="driver in joined" :key="driver.name">{{ driver.name }}</option>
+          </datalist>
+          <button class="primary" :disabled="!active || !alias.trim()">
+            {{ id < 0 ? 'Rejoindre' : 'Repérer' }}
+          </button>
+        </form>
+        <div class="row driver" v-if="id >= 0 && race">
+          <div class="name" :style="{ color: colors[drivers[id].color] }">
+            <span class="marker"></span>{{ drivers[id].name }}
+          </div>
+          <span class="fx">{{ ['', 'Turbo', 'Ralenti'][race.motion[id]?.[2] ?? 0] }}</span>
+          <strong
+            >{{ position }} <small>/ {{ drivers.length }}</small></strong
+          >
+        </div>
+        <p v-else>Rejoins la grille pour prendre la place d’un bot.</p>
+        <div class="buttons powers">
+          <button :disabled="!active || id < 0" @click="play('!boost')">
+            <svg viewBox="0 0 24 24" fill="#ffdd4c"><path d="M12 1h8l-6 8h6L6 24l4-11H4z" /></svg> Turbo
+          </button>
+          <button :disabled="!active || id < 0" @click="play('!rose')">
+            <svg viewBox="0 0 24 24">
+              <path fill="#50edb0" d="M11 12h2v11h-2zM5 15h4v2h2v3H8v-2H5zm9 1v-2h6v2h-2v2h-4z" />
+              <path fill="#ff518a" d="M7 2h10v2h3v6h-3v3H7v-3H4V4h3z" />
+              <path fill="#ffb5ce" d="M7 4h3v2h4V4h3v3h-3v2h-4V7H7z" />
+            </svg>
+            Rose
+          </button>
+          <button :disabled="!active || id < 0" @click="play('!eclair')">
+            <svg viewBox="0 0 24 24">
+              <path fill="#9a87fa" d="M3 8h3V5h3V3h6v2h3v3h3v6H3z" />
+              <path fill="#68f3ff" d="M11 10h6l-4 5h4L8 24l2-6H7z" />
+            </svg>
+            Éclair
+          </button>
+        </div>
+        <form class="row chatline" @submit.prevent="submit">
+          <input
+            v-model="message"
+            aria-label="Commande"
+            placeholder="!play, !me, !boost, !rose, !eclair"
+            maxlength="30"
+            @input="error = ''"
+          />
+          <button aria-label="Envoyer" :disabled="!active">→</button>
+        </form>
+        <p v-if="error" class="issue" role="alert">{{ error }}</p>
+        <p v-else>Turbo 3 s · Rose 5 s · Éclair ralentit les adversaires.</p>
+      </section>
+    </fieldset>
+    <footer>
+      <span>Simulation hors TikTok · Aucun paiement</span>
+      <span>{{ timer(race?.elapsed ?? 0) }}</span>
+    </footer>
+  </section>
+</template>
+
+<style scoped>
+.panel {
+  width: min(410px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+header,
+.row,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.overline {
+  font: 400 9px 'Press Start 2P';
+  color: var(--cyan);
+}
+h1 {
+  font: italic 900 34px 'Exo 2';
+  letter-spacing: -1.6px;
+  margin: 4px 0 0;
+}
+fieldset {
+  display: grid;
+  gap: 14px;
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.card {
+  background: #18162d;
+  border: 1px solid #373252;
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 10px 24px #06051c33;
+}
+h2 {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: -0.4px;
+}
+.status,
+.count {
+  font-size: 13px;
+  font-weight: 700;
+  color: #c0b6df;
+}
+.status {
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.status:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 9px currentColor;
+}
+.status.waiting {
+  color: var(--yellow);
+}
+.density {
+  margin-top: 16px;
+  font-size: 14px;
+  color: #dfdbf2;
+}
+.choices {
+  display: flex;
+  gap: 3px;
+  background: #0d0e20;
+  padding: 4px;
+  border-radius: 10px;
+}
+.choices button {
+  padding: 7px 14px;
+  border: none;
+  background: transparent;
+  color: #a7a5cd;
+}
+.choices button[aria-pressed='true'] {
+  background: #6843c8;
+  color: white;
+  border-radius: 7px;
+}
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.buttons button {
+  flex: 1;
+}
+.powers button {
+  padding: 12px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+svg {
+  width: 20px;
+  height: 20px;
+}
+p,
+footer {
+  font-size: 12px;
+  color: #aba6c5;
+  line-height: 1.55;
+}
+p {
+  margin: 8px 0 0;
+}
+.join,
+.chatline {
+  margin-top: 15px;
+}
+.join label {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.join label span {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  color: #928baa;
+}
+input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font: 500 14px 'Exo 2';
+  color: #fff;
+  background: #100f23;
+  border: 1px solid #3c365a;
+  padding: 11px 12px;
+  border-radius: 9px;
+}
+.join input {
+  padding-left: 33px;
+}
+input::placeholder {
+  color: #9892ad;
+}
+.primary {
+  color: #08172b;
+  background: var(--cyan);
+  border-color: transparent;
+  min-width: 108px;
+}
+.primary:hover {
+  background: #a2fffe;
+}
+.driver {
+  margin-top: 16px;
+  font-size: 15px;
+  color: #f1eeff;
+}
+.driver .name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.marker {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  transform: skew(-12deg);
+  background: currentColor;
+}
+.fx {
+  color: var(--yellow);
+  font-size: 12px;
+  margin-left: auto;
+}
+small {
+  color: #a7a0c4;
+}
+.chatline button {
+  font-size: 21px;
+  padding: 6px 16px;
+}
+.issue {
+  color: #ff93b9;
+}
+@media (max-width: 450px) {
+  .card {
+    padding: 14px;
+  }
+  .choices button {
+    padding: 7px 11px;
+  }
+  .overline {
+    font-size: 8px;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  .panel {
+    gap: 12px;
+  }
+}
+</style>
