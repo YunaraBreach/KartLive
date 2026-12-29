@@ -1,3 +1,5 @@
+import { layouts, weatherTypes } from './courses.ts'
+import type { Conditions } from './courses.ts'
 export const densities = [30, 100, 200] as const
 export type Density = (typeof densities)[number]
 export const laps = 3
@@ -31,6 +33,8 @@ export type CameraState = {
 
 export type Control =
   | CameraAction
+  | { type: 'layout'; value: Conditions['preset'] }
+  | { type: 'weather'; value: Conditions['forecast'] }
   | { type: 'density'; count: Density }
   | { type: 'restart' | 'pause' | 'resume' }
   | { type: 'chat'; name: string; command: Command }
@@ -48,6 +52,7 @@ export interface Snapshot {
   elapsed: number
   motion: Motion[]
   order: number[]
+  course: Conditions
   camera: CameraState
   focus: number | null
   boxes: boolean[]
@@ -66,14 +71,22 @@ export interface ClientEvents {
 
 // Progress is measured in laps from the start line, offsets in track pixels.
 export const boxes = [
-  [0.06, 10],
-  [0.18, -9],
-  [0.31, 8],
-  [0.42, -10],
-  [0.54, 6],
-  [0.67, -10],
-  [0.79, 10],
-  [0.906, -9],
+  [0.045, 21],
+  [0.118, -31],
+  [0.178, 11],
+  [0.226, 48],
+  [0.299, -12],
+  [0.358, 30],
+  [0.414, -48],
+  [0.48, 0],
+  [0.546, -23],
+  [0.594, 11],
+  [0.665, 41],
+  [0.718, -32],
+  [0.773, 21],
+  [0.821, -11],
+  [0.893, 32],
+  [0.947, -43],
 ] as const
 
 export const colors = [
@@ -92,6 +105,10 @@ export const colors = [
 export function validControl(value: unknown): value is Control {
   if (!value || typeof value !== 'object' || !('type' in value)) return false
   switch (value.type) {
+    case 'layout':
+      return 'value' in value && (value.value === 'auto' || layouts.some((k) => k === value.value))
+    case 'weather':
+      return 'value' in value && (value.value === 'auto' || weatherTypes.some((k) => k === value.value))
     case 'view':
       return 'mode' in value && cameraModes.some((mode) => mode === value.mode)
     case 'driver':

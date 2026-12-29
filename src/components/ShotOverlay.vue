@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { colors } from '../../shared/protocol'
-import { locate, path } from '../game/track'
+import { trackFor, world } from '../../shared/courses'
+import { packId } from '../game/camera'
 import { drivers, snapshot } from '../session'
 
 const shot = computed(() => snapshot.value?.camera.shot)
@@ -23,22 +24,23 @@ const reason = computed(() => {
   if (s.kind === 'climb' && s.gain > 1) return 'Remontée +' + s.gain
   return labels[s.kind]
 })
+const track = computed(() => trackFor(snapshot.value?.course.layout ?? 'city'))
 const dots = computed(() => {
   const state = snapshot.value
-  if (!state || !shot.value) return []
-  return state.motion.map(([p], i) => ({ ...locate(p, 0), id: i }))
+  if (!state || (!shot.value && state.camera.mode !== 'auto')) return []
+  return state.motion.map(([p], i) => ({ ...track.value.locate(p, 0), id: i }))
 })
-const dot = computed(() => dots.value[shot.value?.id ?? -1])
+const dot = computed(() => dots.value[shot.value?.id ?? packId(snapshot.value?.order ?? [])])
 </script>
 
 <template>
   <div
-    v-if="shot && driver && dot"
+    v-if="dot"
     class="shot"
-    :data-view="shot.view"
-    :style="{ '--car': colors[driver.color] }"
+    :data-view="shot?.view ?? 'pack'"
+    :style="{ '--car': colors[driver?.color ?? 0] }"
   >
-    <div class="strap">
+    <div v-if="shot && driver" class="strap">
       <div class="scene-title">
         {{ shot.view === 'drone' ? 'Drone' : 'Poursuite' }} <span>/</span> {{ reason }}
       </div>
@@ -48,13 +50,18 @@ const dot = computed(() => dots.value[shot.value?.id ?? -1])
         ><span>{{ driver.name }}</span>
       </div>
     </div>
-    <svg viewBox="-16 -8 392 420" class="map" role="img" aria-label="Position sur le circuit">
-      <path :d="path" stroke="#484568" stroke-width="33" fill="none" />
-      <path :d="path" stroke="#a49bcb" stroke-width="9" fill="none" />
-      <path d="M25 202h46" stroke="white" stroke-width="11" />
-      <circle v-for="p in dots" :key="p.id" :cx="p.x" :cy="p.y" r="8" fill="#c7bfed" />
-      <circle :cx="dot.x" :cy="dot.y" r="36" stroke="#141329" stroke-width="12" fill="var(--car)" />
-      <circle :cx="dot.x" :cy="dot.y" r="12" fill="#15112c" />
+    <svg
+      :viewBox="'0 0 ' + world.width + ' ' + world.height"
+      class="map"
+      role="img"
+      aria-label="Position sur le circuit"
+    >
+      <path :d="track.path" stroke="#484568" stroke-width="84" fill="none" />
+      <path :d="track.path" stroke="#a49bcb" stroke-width="22" fill="none" />
+      <path d="M30 505h116" stroke="white" stroke-width="26" />
+      <circle v-for="p in dots" :key="p.id" :cx="p.x" :cy="p.y" r="18" fill="#c7bfed" />
+      <circle :cx="dot.x" :cy="dot.y" r="75" stroke="#141329" stroke-width="24" fill="var(--car)" />
+      <circle :cx="dot.x" :cy="dot.y" r="27" fill="#15112c" />
     </svg>
   </div>
 </template>

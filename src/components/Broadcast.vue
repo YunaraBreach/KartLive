@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { courseNames, skies } from '../../shared/courses'
+import WeatherLayer from './WeatherLayer.vue'
 import { colors, laps } from '../../shared/protocol'
 import { snapshot as race, drivers, timer, connected } from '../session'
 import Track from './Track.vue'
@@ -23,10 +25,36 @@ const lap = computed(() => {
     <section class="feed">
       <div class="mast">
         <div class="wordmark"><i class="flag"></i>KART<em>LIVE</em></div>
+        <span v-if="race" class="weather">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            aria-hidden="true"
+          >
+            <g v-if="race.course.weather === 'clear'" stroke="#ffda59">
+              <circle cx="12" cy="12" r="5" fill="#ffda59" />
+              <path d="M12 0v4m0 16v4M0 12h4m16 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3" />
+            </g>
+            <path
+              v-else-if="race.course.weather === 'rain'"
+              d="M5 14a4 4 0 0 1 0-8A6 6 0 0 1 17 6a4 4 0 0 1 1 8ZM7 17l-2 5m8-5-2 5m8-5-2 5"
+            />
+            <path
+              v-else-if="race.course.weather === 'snow'"
+              d="M12 0v24M2 6l20 12M2 18 22 6M8 3l4 4 4-4M8 21l4-4 4 4M2 11l5-2-1-5M18 4l-1 5 5 2M2 13l5 2-1 5m12 0-1-5 5-2"
+            />
+            <path v-else d="M4 5h17M1 10h14m2 0h6M4 15h18M1 20h15" />
+          </svg>
+          {{ skies[race.course.weather] }}
+        </span>
         <span class="demo"><i></i> SIMULATION</span>
       </div>
       <div class="scoreline">
-        <div class="city-title">PIXEL CITY</div>
+        <div class="city-title">
+          {{ race ? courseNames[race.course.layout].toUpperCase() : 'KARTLIVE' }}
+        </div>
         <div class="lap">
           TOUR <b>{{ lap }}/{{ laps }}</b>
         </div>
@@ -34,6 +62,7 @@ const lap = computed(() => {
       </div>
       <div class="playfield">
         <Track />
+        <WeatherLayer v-if="race" />
         <ShotOverlay v-if="connected && race?.stage === 'race' && !race.paused" />
         <div v-if="!connected" class="cover">Connexion…</div>
         <div v-else-if="race?.paused" class="cover">Pause</div>
@@ -157,6 +186,20 @@ const lap = computed(() => {
 .wordmark .flag {
   margin-right: 1.9cqw;
   color: var(--cyan);
+}
+.weather {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+  color: #e7e3ff;
+  font: 700 3.4cqw/1 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: 0.2cqw;
+}
+.weather svg {
+  width: 4.7cqw;
+  height: 4.7cqw;
+  color: #8ce4ff;
 }
 .demo,
 .ticker-label {

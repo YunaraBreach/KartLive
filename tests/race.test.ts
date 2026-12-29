@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { world } from '../shared/courses'
 import { Race } from '../server/race'
 import { densities, laps, tick } from '../shared/protocol'
 
@@ -29,7 +30,7 @@ for (const count of densities) {
       if (next.boxes.includes(false)) pickedUp = true
       for (let j = 0; j < count; j++) {
         assert.ok(motion[j][0] >= s.motion[j][0])
-        assert.ok(Math.abs(motion[j][1]) <= 20)
+        assert.ok(Math.abs(motion[j][1]) <= world.laneLimit)
         if (j) assert.ok(motion[order[j - 1]][0] >= motion[order[j]][0])
       }
       s = next

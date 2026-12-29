@@ -1,9 +1,16 @@
+import { world } from '../../shared/courses'
 import type { CameraState } from '../../shared/protocol'
 
 export type Subject = { x: number; y: number; angle: number; boosted: boolean }
 export type Pose = { x: number; y: number; zoom: number; rotation: number }
 
-const base: Pose = { x: 180, y: 202, zoom: 1, rotation: 0 }
+export const fullZoom = 360 / world.width
+const base: Pose = { x: world.width / 2, y: world.height / 2, zoom: fullZoom, rotation: 0 }
+
+// A rank, not a fixed driver, keeps the moving pack in shot as cars pass.
+export function packId(order: number[]) {
+  return order[Math.floor(order.length * 0.3)]
+}
 const clamp = (n: number, limit: number) => Math.min(limit, Math.max(-limit, n))
 const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 const radians = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -38,29 +45,37 @@ export class CameraRig {
     if (dt <= 0) return this.pose
     const shot = state.shot
     const chasing = shot?.view === 'chase'
-    const switching = shot && this.driver !== null && this.driver !== shot.id
-    if (switching && subject && Math.hypot(subject.x - this.center.x, subject.y - this.center.y) > 85) {
+    const target = shot?.id ?? -1
+    const switching = this.driver !== null && this.driver !== target
+    if (
+      switching &&
+      subject &&
+      Math.hypot(subject.x - this.center.x, subject.y - this.center.y) > 185
+    ) {
       // Break a long cross-track pan with an establishing shot.
       this.driver = null
     }
-    const framing = !!shot && !!subject && (this.driver !== null || this.travel === 0)
-    if (framing && shot && subject) {
+    const framing =
+      (!!shot || state.mode === 'auto') && !!subject && (this.driver !== null || this.travel === 0)
+    if (framing && subject) {
       if (this.driver === null) this.center = { x: subject.x, y: subject.y }
-      this.driver = shot.id
+      this.driver = target
       // Place the kart slightly below the middle of the chase frame.
-      const ahead = chasing ? 24 : 9
+      const ahead = chasing ? 35 : shot ? 19 : 32
       const ease = approach(chasing ? 10 : 7, dt)
       this.center.x += (subject.x + Math.cos(subject.angle) * ahead - this.center.x) * ease
       this.center.y += (subject.y + Math.sin(subject.angle) * ahead - this.center.y) * ease
     }
-    const followZoom = (chasing ? 3.05 : 2.12) + (count === 200 ? 0.34 : count === 30 ? -0.18 : 0)
+    const followZoom =
+      ((chasing ? 2.38 : shot ? 1.87 : 1.02) + (count === 200 ? 0.12 : count === 30 ? -0.06 : 0)) /
+      fullZoom
     // Smoothstep both ends of a shot. Ease the subject's *screen* offset
     // separately so zoom never pushes an outside-lane kart out of frame.
     if (framing) {
       this.travel = Math.min(1, this.travel + dt / 0.85)
       this.zoom += (followZoom - this.zoom) * approach(6, dt)
     } else {
-      this.travel = Math.max(0, this.travel - dt / 1.12)
+      this.travel = Math.max(0, this.travel - dt / 0.84)
       if (!this.travel) return this.reset()
     }
     const ease = this.travel ** 2 * (3 - 2 * this.travel)
@@ -69,14 +84,14 @@ export class CameraRig {
     const yaw = chasing && subject && framing && this.travel > 0.28 ? -Math.PI / 2 - subject.angle : 0
     const turn = radians(yaw - this.angle) * approach(chasing ? 5 : 6, dt)
     this.angle = radians(this.angle + clamp(turn, 3.6 * dt))
-    const noise = state.shake ? amount * (subject?.boosted ? 1.1 : 0.58) : 0
+    const noise = shot && state.shake ? amount * (subject?.boosted ? 1.1 : 0.58) : 0
     const wave = (rate: number) => Math.sin(seconds * rate)
-    const wobble = noise / zoom
+    const wobble = noise / (zoom * fullZoom)
     return (this.pose = {
       x: base.x + (this.center.x - base.x) * amount + wobble * (wave(17) + 0.52 * wave(35)),
       y: base.y + (this.center.y - base.y) * amount + wobble * (wave(23) + 0.45 * wave(44)),
       rotation: this.angle + noise * 0.002 * wave(11),
-      zoom,
+      zoom: zoom * fullZoom,
     })
   }
 }

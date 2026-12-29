@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
-import { adverts } from './city'
-import { locate } from './track'
+import { adverts, sceneryScale } from './city'
+import { trackFor, type Layout } from '../../shared/courses'
 import { boxes } from '../../shared/protocol'
 
 type Layer = Phaser.GameObjects.Graphics
@@ -35,30 +35,39 @@ export class Effects {
     this.lastTick = -1
   }
 
-  begin(t: number, active: boolean, ready: boolean[]) {
+  begin(t: number, active: boolean, ready: boolean[], layout: Layout) {
+    const { locate } = trackFor(layout)
     this.emit = active && this.lastTick !== Math.floor(t * 22)
     this.lastTick = Math.floor(t * 22)
     this.floor.clear()
     this.air.clear()
     // A marquee sweeps across the cat sign and the track's light rails.
-    for (const [x, y] of adverts) {
+    for (const [x, y] of adverts(layout)) {
       const offset = Math.floor(t * 6) % 4
       for (let index = 0; index < 3; index++) {
-        const left = x + 33 + index * 8,
-          top = y + 14
+        const left = (x + 33 + index * 8) * sceneryScale,
+          top = (y + 14) * sceneryScale
         this.floor
-          .lineStyle(2.6, 0x65fff8, index === offset ? 1 : 0.36)
+          .lineStyle(5, 0x65fff8, index === offset ? 1 : 0.36)
           .beginPath()
           .moveTo(left, top)
-          .lineTo(left + 4.4, top + 5)
-          .lineTo(left, top + 10)
+          .lineTo(left + 4.4 * sceneryScale, top + 5 * sceneryScale)
+          .lineTo(left, top + 10 * sceneryScale)
           .strokePath()
       }
-      if (t % 3.6 < 0.18) this.floor.fillStyle(0xfc72b8).fillRect(x + 14, y + 16, 12, 3)
+      if (t % 3.6 < 0.18)
+        this.floor
+          .fillStyle(0xfc72b8)
+          .fillRect(
+            (x + 14) * sceneryScale,
+            (y + 16) * sceneryScale,
+            12 * sceneryScale,
+            3 * sceneryScale,
+          )
     }
     for (let i = 0; i < 16; i++) {
-      const p = locate(i / 16 + ((t * 0.04) % 1), i % 2 ? 31 : -31)
-      this.floor.fillStyle(0xd7ffff, 0.83).fillCircle(p.x, p.y, 1.05)
+      const p = locate(i / 16 + ((t * 0.04) % 1), i % 2 ? 76 : -76)
+      this.floor.fillStyle(0xd7ffff, 0.83).fillCircle(p.x, p.y, 1.85)
     }
     // A short gold burst marks the exact moment each box is consumed.
     ready.forEach((value, i) => {
@@ -166,12 +175,6 @@ export class Effects {
       layer
         .fillStyle(p.color, (p.smoke ? 0.45 : 1) * (1 - f))
         .fillRect(p.x + age * p.vx - size / 2, p.y + age * p.vy - size / 2, size, size)
-    }
-    // Petals drift past the cars, independently of camera rotation.
-    for (let i = 0; i < 45; i++) {
-      const x = ((i * 127 + t * (4 + (i % 6))) % 440) - 40 + Math.sin(t * 2 + i) * 4
-      const y = ((i * 83 + t * (8 + (i % 7))) % 484) - 40
-      this.air.fillStyle(i % 2 ? 0xff95bc : 0xffcbdc, 0.72).fillRect(x, y, 1.3 + Math.sin(t * 3 + i), 1)
     }
   }
 }

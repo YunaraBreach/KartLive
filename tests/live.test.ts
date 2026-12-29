@@ -54,6 +54,14 @@ test(
     admin.emit('control', { type: 'density', count: 200 }, () => {})
     const next = await changed
     assert.equal(next.round, a.round + 1)
+    const circuit = frame(output, (s) => s.course.preset === 'peak')
+    admin.emit('control', { type: 'layout', value: 'peak' }, () => {})
+    assert.equal((await circuit).course.layout, 'peak')
+    const sky = frame(output, (s) => s.course.forecast === 'rain')
+    admin.emit('control', { type: 'weather', value: 'rain' }, () => {})
+    const wet = await sky
+    assert.equal(wet.course.weather, 'rain')
+    assert.equal(wet.round, next.round + 1)
     const followed = frame(output, (s) => s.camera.target === 'Cam')
     admin.emit('control', { type: 'driver', name: 'Cam' }, () => {})
     assert.equal((await followed).camera.mode, 'drone')

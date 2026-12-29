@@ -134,9 +134,9 @@ test('le drone reste stable sans secousses et le suivi revient au centre sans dÃ
   const frame = (i: number, dt = 1 / 60) => rig.update(camera, pose, i / 60, dt, 100)
   for (let i = 0; i < 180; i++) frame(i)
   const a = frame(180)
-  assert.ok(a.zoom > 2)
+  assert.ok(a.zoom > 1.8)
   assert.equal(a.rotation, 0)
-  assert.ok(Math.abs(a.x - 92) < 0.001)
+  assert.ok(Math.abs(a.x - 102) < 0.001)
   assert.deepEqual(frame(200, 0), a)
   camera.shake = true
   const b = frame(201)
@@ -145,7 +145,7 @@ test('le drone reste stable sans secousses et le suivi revient au centre sans dÃ
   assert.ok(Math.abs(b.rotation) < 0.003)
   camera.shot = null
   for (let i = 202; i < 334; i++) frame(i)
-  assert.deepEqual(frame(335), { x: 180, y: 202, zoom: 1, rotation: 0 })
+  assert.deepEqual(frame(335), { x: 450, y: 505, zoom: 0.4, rotation: 0 })
 })
 
 test('poursuite : la camÃ©ra tourne au plus court et conserve son sujet dans les virages', () => {
@@ -171,4 +171,19 @@ test('poursuite : la camÃ©ra tourne au plus court et conserve son sujet dans les
     if (i > 40) assert.ok(Math.hypot(subject.x - pose.x, subject.y - pose.y) * pose.zoom < 140)
     previous = pose.rotation
   }
+})
+
+test('auto se rapproche du groupe entre les plans et Circuit cadre les quatre tracÃ©s', () => {
+  const rig = new CameraRig()
+  const state: CameraState = { mode: 'auto', shot: null, shake: true, target: null }
+  const subject = { x: 120, y: 404, angle: 0, boosted: false }
+  const frame = (i: number) => rig.update(state, subject, i / 60, 1 / 60, 200)
+  for (let i = 0; i < 120; i++) frame(i)
+  const pack = frame(120)
+  assert.ok(pack.zoom > 1 && pack.zoom < 1.5)
+  assert.equal(pack.rotation, 0)
+  assert.ok(Math.abs(pack.y - subject.y) < 0.01)
+  state.mode = 'wide'
+  for (let i = 121; i < 240; i++) frame(i)
+  assert.deepEqual(frame(240), { x: 450, y: 505, zoom: 0.4, rotation: 0 })
 })

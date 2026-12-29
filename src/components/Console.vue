@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import CameraControls from './CameraControls.vue'
 import { version } from '../../package.json'
+import { courseNames, skies, type Conditions } from '../../shared/courses'
 import { actions, colors, densities } from '../../shared/protocol'
 import type { Command } from '../../shared/protocol'
 import { connected, drivers, error, send, snapshot as race, timer } from '../session'
@@ -19,6 +20,13 @@ const stage = computed(() => {
   if (race.value.paused) return 'En pause'
   return { race: 'En course', grid: 'Départ', podium: 'Podium' }[race.value.stage]
 })
+
+function chooseLayout(event: Event) {
+  send({ type: 'layout', value: (event.target as HTMLSelectElement).value as Conditions['preset'] })
+}
+function chooseWeather(event: Event) {
+  send({ type: 'weather', value: (event.target as HTMLSelectElement).value as Conditions['forecast'] })
+}
 
 function play(command: Command) {
   send({ type: 'chat', name: alias.value.trim(), command })
@@ -63,7 +71,23 @@ function submit() {
             </button>
           </div>
         </div>
-        <p>Changer le nombre de karts relance la course.</p>
+        <div class="conditions">
+          <label>
+            Circuit
+            <select id="layout" :value="race?.course.preset" @change="chooseLayout">
+              <option value="auto">Aléatoire</option>
+              <option v-for="(label, key) in courseNames" :key="key" :value="key">{{ label }}</option>
+            </select>
+          </label>
+          <label>
+            Météo
+            <select id="weather" :value="race?.course.forecast" @change="chooseWeather">
+              <option value="auto">Aléatoire</option>
+              <option v-for="(label, key) in skies" :key="key" :value="key">{{ label }}</option>
+            </select>
+          </label>
+        </div>
+        <p>Changer de circuit ou d’effectif relance la course. La météo s’applique immédiatement.</p>
         <div class="buttons">
           <button @click="send({ type: race?.paused ? 'resume' : 'pause' })">
             {{ race?.paused ? '▶ Reprendre' : 'Ⅱ Pause' }}
@@ -220,6 +244,25 @@ h2 {
   margin-top: 10px;
   font-size: 14px;
   color: #dfdbf2;
+}
+.conditions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #dfdbf2;
+}
+.conditions select {
+  color: #fff;
+  border: 1px solid #494060;
+  border-radius: 9px;
+  background: #100e26;
+  padding: 8px;
+  margin-top: 5px;
+  font: 600 14px 'Exo 2';
+  width: 100%;
+  cursor: pointer;
 }
 .choices {
   display: flex;

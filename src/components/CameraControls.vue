@@ -5,7 +5,7 @@ import { drivers, send, snapshot } from '../session'
 
 const camera = computed(() => snapshot.value?.camera)
 const views = {
-  auto: ['Auto', 'Alterne plans larges et moments forts', 'M2 5h20v14H2z M6 2v6m12-6v6M9 10l5 2-5 3z'],
+  auto: ['Auto', 'Suis le peloton et les moments forts', 'M2 5h20v14H2z M6 2v6m12-6v6M9 10l5 2-5 3z'],
   wide: ['Circuit', 'Garde toute la piste à l’écran', 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6 M8 12h8'],
   drone: [
     'Drone',

@@ -1,3 +1,15 @@
+import {
+  courseNames,
+  different,
+  gridFor,
+  layouts,
+  skies,
+  trackFor,
+  weatherGrip,
+  weatherTypes,
+  world,
+} from '../shared/courses.ts'
+import type { Conditions } from '../shared/courses.ts'
 import { Director } from './director.ts'
 import { boxes, laps, tick, validControl } from '../shared/protocol.ts'
 import type { Activity, Density, Driver, Snapshot, Stage } from '../shared/protocol.ts'
@@ -50,6 +62,15 @@ type Kart = {
   phase: number
   turboUntil: number
   slowUntil: number
+  changeAfter: number
+  previousLane: number
+  setback: number
+}
+
+// A car one lap ahead still occupies the same piece of asphalt.
+function distanceAhead(progress: number, other: number) {
+  const delta = other - progress
+  return delta - Math.floor(delta)
 }
 
 const rounded = (t: number) => Math.round(t * 1000) / 1000
@@ -61,8 +82,11 @@ export class Race {
   private order: number[] = []
   private activity: Activity[] = []
   private eventId = 0
-  private lanes = 5
-  private gap = 0.012
+  private grid = gridFor(100)
+  private course!: Conditions
+  private preset: Conditions['preset'] = 'auto'
+  private forecast: Conditions['forecast'] = 'auto'
+  private track!: ReturnType<typeof trackFor>
   private round = 0
   private elapsed = 0
   private stage: Stage = 'grid'
@@ -87,7 +111,7 @@ export class Race {
   }
 
   private laneOffset(lane: number) {
-    return 40 * (lane / (this.lanes - 1) - 0.5)
+    return world.laneLimit * ((2 * lane) / (this.grid.lanes - 1) - 1)
   }
 
   private start(count: number) {
@@ -99,6 +123,14 @@ export class Race {
       const next = bot(i)
       if (!taken.has(next.name.toLowerCase())) racers.push(next)
     }
+    const layout =
+      this.preset === 'auto' ? different(layouts, this.course?.layout, this.random) : this.preset
+    const weather =
+      this.forecast === 'auto'
+        ? different(weatherTypes, this.course?.weather, this.random)
+        : this.forecast
+    this.track = trackFor(layout)
+    this.course = { layout, weather, preset: this.preset, forecast: this.forecast }
     this.drivers = racers
     this.director.reset(racers)
     this.round++
@@ -111,8 +143,10 @@ export class Race {
     this.lightningUntil = 0
     this.boxTimes = boxes.map(() => 0)
     this.nextEvent = 4
-    this.lanes = count === 30 ? 4 : count === 100 ? 5 : 7
-    this.gap = count === 30 ? 0.015 : count === 100 ? 0.011 : 0.008
+    this.grid = gridFor(count)
+    // A staggered grid leaves a free lane between starters. Each wave
+    // alternates sides to open passing space from the first second.
+    const gridLength = this.grid.span
     this.order = Array.from({ length: count }, (_, id) => id)
     for (let i = count - 1; i > 0; i--) {
       const j = Math.floor(this.random() * (i + 1))
@@ -120,25 +154,43 @@ export class Race {
     }
     this.cars = racers.map((_, id) => {
       const slot = this.order.indexOf(id)
-      const lane = slot % this.lanes
+      const lane = (2 * slot) % this.grid.lanes
+      const setback = ((slot + 1 + this.random() * 0.42) * gridLength) / count
       return {
         id,
         lane,
+        previousLane: lane,
+        setback,
         offset: this.laneOffset(lane),
-        progress: -(slot / this.lanes + 0.65) * this.gap * 1.65,
+        progress: -setback,
         speed: 0,
-        pace: 0.032 + this.random() * 0.013,
+        pace: (0.031 + this.random() * 0.014) * Math.pow(3100 / this.track.length, 0.36),
         phase: this.random() * Math.PI * 2,
         turboUntil: 0,
         slowUntil: 0,
+        changeAfter: 0,
       }
     })
-    this.notify('Pixel City', 'Course ' + this.round + ' • ' + count + ' karts sur la grille', 2)
+    this.notify(courseNames[layout], 'Course ' + this.round + ' • ' + skies[weather], 2)
   }
 
   control(input: unknown): string | undefined {
     if (!validControl(input)) return 'Commande ou pseudo invalide.'
     switch (input.type) {
+      case 'layout':
+        this.preset = input.value
+        this.start(this.cars.length)
+        return
+      case 'weather': {
+        this.forecast = input.value
+        const weather =
+          this.forecast === 'auto'
+            ? different(weatherTypes, this.course.weather, this.random)
+            : this.forecast
+        this.course = { ...this.course, forecast: this.forecast, weather }
+        this.notify('Météo', skies[weather], 6)
+        return
+      }
       case 'view':
       case 'shake':
       case 'driver':
@@ -201,52 +253,99 @@ export class Race {
   }
 
   private advanceCars() {
-    // All distances use the same normalized lap. Reserve a gap in the new
-    // lane before overtaking, including across the start/finish seam.
-    const lanes: Kart[][] = Array.from({ length: this.lanes }, () => [])
-    for (const car of this.cars) lanes[car.lane].push(car)
+    const grip = weatherGrip[this.course.weather]
+    const len = this.track.length
+    const lanes: Kart[][] = Array.from({ length: this.grid.lanes }, () => [])
+    for (const car of this.cars) {
+      lanes[car.lane].push(car)
+      // Reserve both lanes while the body still crosses the painted line.
+      if (Math.abs(this.laneOffset(car.lane) - car.offset) < 1.8) car.previousLane = car.lane
+      if (car.previousLane !== car.lane) lanes[car.previousLane].push(car)
+    }
+    const startPace = 1 + 0.22 * Math.max(0, 1 - this.elapsed / 12)
+    // Back rows have further to go. Phase in their pace allowance over
+    // the race to avoid compressing the grid in the first few corners.
+    const fraction = this.cars[this.order[0]].progress / laps
+    const ramp = Math.max(0, Math.min(1, (fraction - 0.25) * 2))
+    const allowance = ramp * 0.91
     for (const id of this.order) {
       const car = this.cars[id]
       const old = car.progress
       const fast = this.elapsed < car.turboUntil
       const slow = this.elapsed < car.slowUntil
-      const variation = 1 + 0.17 * Math.sin(this.elapsed * 0.8 + car.phase)
-      const startPace = 1 + 0.28 * Math.max(0, 1 - this.elapsed / 12)
-      const target = car.pace * variation * startPace * (fast ? 1.8 : 1) * (slow ? 0.45 : 1)
+      const curve = this.track.sample(old).bend
+      const wetTurn = Math.min(1, Math.abs(curve) * 140) * (1 - grip)
+      const variation =
+        1 + 0.18 * Math.sin(this.elapsed * 0.8 + car.phase) + 0.07 * Math.cos(12 * old + car.phase)
+      const target =
+        car.pace *
+        (1 + allowance * car.setback) *
+        variation *
+        startPace *
+        (1 - wetTurn) *
+        (fast ? 1.8 : 1) *
+        (slow ? 0.45 : 1)
       car.speed += (target - car.speed) * 0.14
       let step = car.speed * tick
-      let space = 1
+      // Convert physical clearance to progress, compensating for the
+      // shorter inside line on hairpins. Cars anticipate slower traffic.
+      const clearance = this.grid.clearance
+      const impending = this.track.sample(old + car.speed * 0.23).bend
+      const gap = clearance / len / (1 - Math.max(curve * car.offset, impending * car.offset))
+      let front = 1,
+        closing = 0
       for (const other of lanes[car.lane]) {
         if (other === car) continue
-        const delta = other.progress - old
-        space = Math.min(space, delta - Math.floor(delta))
-      }
-      if (space < this.gap + step) {
-        const dir = id % 2 ? 1 : -1
-        for (const delta of [dir, -dir, 2 * dir, -2 * dir, 3 * dir, -3 * dir]) {
-          const next = car.lane + delta
-          if (!lanes[next]) continue
-          const clear = lanes[next].every((other) => {
-            const distance = other.progress - (old + step)
-            return Math.abs(distance - Math.round(distance)) > this.gap
-          })
-          if (!clear) continue
-          const current = lanes[car.lane]
-          current.splice(current.indexOf(car), 1)
-          lanes[next].push(car)
-          car.lane = next
-          space = 1
-          break
+        const ahead = distanceAhead(old, other.progress)
+        if (ahead < front) {
+          front = ahead
+          closing = Math.max(0, car.speed - other.speed)
         }
-        step = Math.min(step, Math.max(0, space - this.gap))
       }
-      car.offset += (this.laneOffset(car.lane) - car.offset) * 0.23
+      const lookAhead = gap * 1.7 + closing * 0.78
+      if (front < lookAhead && this.elapsed >= car.changeAfter && car.previousLane === car.lane) {
+        const direction = id % 2 ? 1 : -1
+        let best = car.lane,
+          bestSpace = front
+        for (const lane of [car.lane + direction, car.lane - direction]) {
+          if (!lanes[lane]) continue
+          let free = 1
+          for (const other of lanes[lane]) {
+            const ahead = distanceAhead(old, other.progress)
+            const rear = 1 - ahead
+            if (rear < gap * 1.4 + Math.max(0, other.speed - car.speed) * 0.5) {
+              free = 0
+              break
+            }
+            free = Math.min(free, ahead - Math.max(0, car.speed - other.speed) * 0.35)
+          }
+          if (free > Math.max(gap * 1.35, bestSpace)) {
+            bestSpace = free
+            best = lane
+          }
+        }
+        if (best !== car.lane) {
+          car.previousLane = car.lane
+          car.lane = best
+          lanes[best].push(car)
+          car.changeAfter = this.elapsed + 0.45
+          front = bestSpace
+        }
+      }
+      if (car.previousLane !== car.lane) {
+        for (const other of lanes[car.previousLane]) {
+          if (other === car) continue
+          front = Math.min(front, distanceAhead(old, other.progress))
+        }
+      }
+      step = Math.min(step, Math.max(0, front - gap))
+      car.offset += (this.laneOffset(car.lane) - car.offset) * 0.24 * grip
       car.progress += step
       boxes.forEach(([p, lane], index) => {
         if (
           this.elapsed < car.turboUntil + 2.5 ||
           this.boxTimes[index] > this.elapsed ||
-          Math.abs(car.offset - lane) > 6
+          Math.abs(car.offset - lane) > 8
         )
           return
         if (Math.floor(old - p) < Math.floor(car.progress - p)) {
@@ -279,7 +378,7 @@ export class Race {
     if (first.progress >= laps) {
       this.stage = 'podium'
       this.remaining = 7
-      this.notify(this.drivers[first.id].name, 'Victoire à Pixel City !', 2)
+      this.notify(this.drivers[first.id].name, 'Victoire • ' + courseNames[this.course.layout], 2)
     } else if (this.elapsed >= this.nextEvent) {
       this.nextEvent = this.elapsed + 5
       const id = this.order.find((i) => this.cars[i].turboUntil > this.elapsed)
@@ -305,6 +404,7 @@ export class Race {
         this.elapsed < c.slowUntil ? 2 : this.elapsed < c.turboUntil ? 1 : 0,
       ]),
       order: [...this.order],
+      course: this.course,
       camera: this.director.state(this.stage, this.drivers, this.order[0]),
       focus: this.focusUntil > this.elapsed ? this.focusId : null,
       boxes: this.boxTimes.map((t) => t <= this.elapsed),
