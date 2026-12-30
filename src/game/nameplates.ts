@@ -113,6 +113,8 @@ export class Nameplates {
     if (
       s.items.swap ||
       s.items.shell ||
+      selected?.invisible ||
+      s.items.shots.some((p) => p.source === focus) ||
       selected?.jump ||
       selected?.shield ||
       selected?.magnet ||

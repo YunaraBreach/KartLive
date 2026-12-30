@@ -1,10 +1,10 @@
 import Phaser from 'phaser'
-import { boxes } from '../../shared/items'
+import { bonuses, boxes, timing } from '../../shared/items'
 import { colors, snapshotInterval } from '../../shared/protocol'
 import type { Snapshot } from '../../shared/protocol'
 import { drivers, snapshot } from '../session'
 import { itemArt } from './itemArt'
-import { kartFX, projectile } from './itemFX'
+import { kartFX, projectile, shotFX } from './itemFX'
 import { crate, kart, trail } from './art'
 import { city, bleed } from './city'
 import { CameraRig, packId } from './camera'
@@ -20,6 +20,7 @@ class PixelCity extends Phaser.Scene {
   private sprites: Phaser.GameObjects.Image[] = []
   private streaks: Phaser.GameObjects.Image[] = []
   private pickups: Phaser.GameObjects.Image[] = []
+  private projectiles: Phaser.GameObjects.Image[] = []
   private shell!: Phaser.GameObjects.Image
   private crown!: Phaser.GameObjects.Image
   private floor!: Phaser.GameObjects.Graphics
@@ -38,7 +39,7 @@ class PixelCity extends Phaser.Scene {
 
   create() {
     this.textures.addCanvas('turbo', crate())
-    for (const kind of ['trap', 'shield', 'magnet', 'shell', 'swap'] as const)
+    for (const kind of ['trap', 'shield', 'magnet', 'shell', 'swap', ...bonuses] as const)
       this.textures.addCanvas(kind, itemArt(kind))
     this.shell = this.add
       .image(0, 0, 'shell')
@@ -153,15 +154,34 @@ class PixelCity extends Phaser.Scene {
     const count = data.motion.length
     const shot = data.camera.shot
     const showPack = data.stage === 'race' && data.camera.mode === 'auto' && !shot
-    const subject = shot
-      ? motion(shot.id)
-      : showPack
-        ? { ...locate(motion(packId(data.order)).progress), boosted: false }
-        : null
+    const shots = data.items.shots.map((s) => {
+      const prev = this.before!.items.shots.find((p) => p.id === s.id)
+      return prev ? { ...s, x: mix(prev.x, s.x, blend), y: mix(prev.y, s.y, blend) } : s
+    })
+    const follow =
+      shot && shots.find((p) => p.kind === shot.kind && p.source === shot.id && p.at === shot.since)
+    // Keep both the reticle and the missile on screen until impact.
+    const subject = () => {
+      if (follow) {
+        if (follow.target === null) return { ...follow, boosted: false }
+        const target = motion(follow.target)
+        if (follow.end) return target
+        const span = Math.max(Math.abs(follow.x - target.x), Math.abs(follow.y - target.y))
+        return { ...target, x: (follow.x + target.x) / 2, y: (follow.y + target.y) / 2, span }
+      }
+      if (shot) return motion(shot.id)
+      return showPack ? { ...locate(motion(packId(data.order)).progress), boosted: false } : null
+    }
     const pose =
       data.stage === 'grid'
         ? this.rig.reset()
-        : this.rig.update(data.camera, subject, t, data.paused ? 0 : Math.min(0.1, delta / 1000), count)
+        : this.rig.update(
+            data.camera,
+            subject(),
+            t,
+            data.paused ? 0 : Math.min(0.1, delta / 1000),
+            count,
+          )
     const cam = this.cameras.main
     cam
       .setZoom(pose.zoom)
@@ -179,6 +199,21 @@ class PixelCity extends Phaser.Scene {
         .setVisible(data.boxes[i])
         .setScale(scale * (boxes[i][2] === 'turbo' ? 0.47 : 0.28) * pulse)
         .setRotation(Math.sin(t * 2 + i) * 0.12)
+    })
+    // Pool the live images, independently of the pickups on the asphalt.
+    for (const sprite of this.projectiles) sprite.setVisible(false)
+    let index = 0
+    shots.forEach((s) => {
+      const target = s.target === null ? undefined : motion(s.target)
+      if (!shotFX(this.air, s, t, target)) return
+      const sprite = (this.projectiles[index++] ??= this.add.image(0, 0, s.kind).setDepth(6))
+      const bomb = s.kind === 'bomb'
+      sprite
+        .setVisible(true)
+        .setTexture(s.kind)
+        .setPosition(s.x * scale, s.y * scale)
+        .setScale(scale * (bomb ? 0.28 : 0.34))
+        .setRotation(bomb ? (t - s.at) * 13 : s.angle + Math.PI / 2)
     })
     const { shell, swap } = data.items
     this.shell.setVisible(shell?.outcome === 'flying')
@@ -210,14 +245,16 @@ class PixelCity extends Phaser.Scene {
       const state = data.items.active[i]
       const frozen = (state?.freeze ?? 0) > t
       const lift = kartFX(this.floor, this.air, data.items, i, t, o, pose.rotation)
-      const fx = frozen || lift ? 0 : data.motion[i][2]
+      const invisible = (state?.invisible ?? 0) > t
+      const spin = Math.min(1, Math.max(0, ((state?.spin ?? 0) - t) / timing.spin))
+      const fx = frozen || lift || invisible || spin ? 0 : data.motion[i][2]
       const driver = drivers.value[i]
       const focus = i === (shot?.id ?? data.focus)
       const x = (lift?.x ?? o.x) * scale,
         y = (lift?.y ?? o.y) * scale
       const heading = locate(o.progress + 0.009, 0).angle - o.angle
       const bend = data.stage === 'race' ? Math.sin(heading) : 0
-      const angle = o.angle + bend * 0.55 + (lift?.tilt ?? 0)
+      const angle = o.angle + bend * 0.55 + (lift?.tilt ?? 0) - spin * spin * Math.PI * 2
       const kartSize = size * scale * 0.41 * (lift?.scale ?? 1)
       const squash = lift?.squash ?? 0
       const variant = 'kart' + driver.color + '-' + (i % 3)
@@ -230,7 +267,7 @@ class PixelCity extends Phaser.Scene {
         .setPosition(x, y)
         .setRotation(angle)
         .setScale(kartSize * (1 + 0.23 * squash), kartSize * (1 - 0.32 * squash))
-        .setAlpha(fx === 2 ? 0.78 : 1)
+        .setAlpha(invisible ? 0.2 + 0.07 * Math.sin(t * 11) : fx === 2 ? 0.78 : 1)
       const depth = lift ? 4.25 : focus ? 4 : 3
       if (car.depth !== depth) car.setDepth(depth)
       tail.setVisible(fx === 1)
@@ -239,7 +276,7 @@ class PixelCity extends Phaser.Scene {
           .setPosition(x - Math.cos(angle) * size * scale * 7, y - Math.sin(angle) * size * scale * 7)
           .setRotation(angle)
           .setScale(scale * size * (0.6 + 0.1 * Math.sin(t * 34 + i)), scale * size * 0.8)
-      if (!lift && !frozen)
+      if (!lift && !frozen && !invisible)
         this.effects.exhaust(t, i, o.x, o.y, angle, size, fx, palette[driver.color], focus, bend)
       if (focus) this.mark(i, x, y, t, pose.zoom, !!shot)
     })
@@ -249,7 +286,7 @@ class PixelCity extends Phaser.Scene {
       drivers.value,
       pose,
       this.sprites,
-      [...this.pickups, this.shell, this.crown],
+      [...this.pickups, this.shell, this.crown, ...this.projectiles],
       now,
     )
   }

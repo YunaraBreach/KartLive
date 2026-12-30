@@ -1,4 +1,4 @@
-import { timing, type Gift } from '../shared/items.ts'
+import { timing, type Bonus, type Projectile, type Gift } from '../shared/items.ts'
 import { laps } from '../shared/protocol.ts'
 import type {
   CameraAction,
@@ -23,7 +23,7 @@ export class Director {
   private ranks: number[] = []
   private lastSample = 0
   private nextCut = 5
-  private nextJump = 10
+  private nextPickup = 10
   private lastView: Shot['view'] = 'chase'
   private lastId = -1
   private finalStraight = false
@@ -33,7 +33,7 @@ export class Director {
     this.ranks = []
     this.lastSample = 0
     this.nextCut = 5
-    this.nextJump = 10
+    this.nextPickup = 10
     this.lastView = 'chase'
     this.lastId = -1
     this.finalStraight = false
@@ -91,17 +91,13 @@ export class Director {
     )
   }
 
-  onJump(t: number, id: number) {
-    if (
-      this.mode !== 'auto' ||
-      this.shot ||
-      t < this.nextCut - 1.6 ||
-      t < this.nextJump ||
-      this.finalStraight
-    )
+  onBonus(t: number, id: number, kind: Bonus | 'jump', manual = false) {
+    if (this.mode !== 'auto') return false
+    if (this.shot && (this.shot.kind === 'swap' || this.shot.kind === 'shell')) return false
+    if (!manual && (this.shot || t < this.nextCut - 1.6 || t < this.nextPickup || this.finalStraight))
       return false
-    this.take(t, id, 'drone', 'jump', 0, 2.4)
-    this.nextJump = t + 16
+    this.take(t, id, 'drone', kind, 0, kind === 'bomb' ? 3 : 2.4)
+    this.nextPickup = t + 16
     return true
   }
 
@@ -118,9 +114,16 @@ export class Director {
     else this.take(t, id, 'drone', command === '!eclair' ? 'lightning' : 'spot')
   }
 
-  update(t: number, order: number[], cars: Runner[]) {
+  update(t: number, order: number[], cars: Runner[], shots: readonly Projectile[] = []) {
     if (this.mode !== 'auto') return
-    if (this.shot?.until != null && t >= this.shot.until) this.shot = null
+    const current = this.shot
+    if (current?.until != null && t >= current.until) this.shot = null
+    // Release the projectile camera at the wall instead of panning back to the shooter.
+    if (
+      (current?.kind === 'bomb' || current?.kind === 'missile') &&
+      !shots.some((s) => s.kind === current.kind && s.source === current.id && s.at === current.since)
+    )
+      this.shot = null
 
     const leader = order[0]
     // Give the finish line priority over an idle wide shot, without

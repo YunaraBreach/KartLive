@@ -1,4 +1,4 @@
-import { gifts, type Gift, type ItemState } from './items.ts'
+import { bonuses, type Bonus, gifts, type Gift, type ItemState } from './items.ts'
 import { layouts, weatherTypes } from './courses.ts'
 import type { Conditions } from './courses.ts'
 export const densities = [30, 100, 200] as const
@@ -22,7 +22,18 @@ export type CameraAction =
 export type Shot = {
   id: number
   view: 'drone' | 'chase'
-  kind: 'manual' | 'lead' | 'climb' | 'turbo' | 'finish' | 'spot' | 'lightning' | 'duel' | 'jump' | Gift
+  kind:
+    | 'manual'
+    | 'lead'
+    | 'climb'
+    | 'turbo'
+    | 'finish'
+    | 'spot'
+    | 'lightning'
+    | 'duel'
+    | 'jump'
+    | Gift
+    | Bonus
   gain: number
   since: number
   until: number | null
@@ -42,6 +53,7 @@ export type Control =
   | { type: 'weather'; value: Conditions['forecast'] }
   | { type: 'density'; count: Density }
   | { type: 'restart' | 'pause' | 'resume' }
+  | { type: 'pickup'; name: string; kind: Bonus }
   | { type: 'gift'; name: string; gift: Gift }
   | { type: 'chat'; name: string; command: Command }
 
@@ -113,15 +125,18 @@ export function validControl(value: unknown): value is Control {
     case 'resume':
     case 'restart':
       return true
+    case 'pickup':
     case 'gift':
     case 'chat':
       return (
         'name' in value &&
         typeof value.name === 'string' &&
         /^[\p{L}\p{N}_.-]{1,14}$/u.test(value.name) &&
-        (value.type === 'gift'
-          ? 'gift' in value && gifts.some((g) => g === value.gift)
-          : 'command' in value && actions.some((cmd) => cmd === value.command))
+        (value.type === 'pickup'
+          ? 'kind' in value && bonuses.some((k) => k === value.kind)
+          : value.type === 'gift'
+            ? 'gift' in value && gifts.some((g) => g === value.gift)
+            : 'command' in value && actions.some((cmd) => cmd === value.command))
       )
     default:
       return false

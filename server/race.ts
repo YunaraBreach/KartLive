@@ -12,7 +12,7 @@ import {
 import type { Conditions } from '../shared/courses.ts'
 import { Director } from './director.ts'
 import { RaceItems, type Kart } from './items.ts'
-import { timing } from '../shared/items.ts'
+import { bonusNames, timing, type Bonus } from '../shared/items.ts'
 import { laps, tick, validControl } from '../shared/protocol.ts'
 import type { Activity, Density, Driver, Snapshot, Stage } from '../shared/protocol.ts'
 
@@ -128,7 +128,7 @@ export class Race {
     this.focusId = 0
     this.focusUntil = 5
     this.lightningUntil = 0
-    this.items = new RaceItems()
+    this.items = new RaceItems(this.track, count)
     this.nextEvent = 4
     this.grid = gridFor(count)
     // A staggered grid leaves a free lane between starters. Each wave
@@ -215,6 +215,13 @@ export class Race {
     const driver = this.drivers[id]
     const car = this.cars[id]
     const t = this.elapsed
+    if (input.type === 'pickup') {
+      if (this.paused || this.stage !== 'race') return 'Attends le départ ou reprends la course.'
+      const error = this.items.activate(input.kind, car, t, this.order)
+      if (error) return error
+      this.showBonus(input.kind, id, true)
+      return
+    }
     if (input.type === 'gift') {
       if (this.paused || this.stage !== 'race') return 'Attends le départ ou reprends la course.'
       const leader = this.order[0]
@@ -274,7 +281,32 @@ export class Race {
     this.notify(driver.name, message, driver.color)
   }
 
+  private showBonus(kind: Bonus, id: number, manual = false) {
+    const driver = this.drivers[id]
+    const show = this.director.onBonus(this.elapsed, id, kind, manual)
+    if (manual) {
+      this.focusId = id
+      this.focusUntil = this.elapsed + (kind === 'invisible' ? timing.invisible : 3)
+    }
+    if (!show && driver.bot) return
+    const target = this.order[this.order.indexOf(id) - 1]
+    const escaped =
+      kind === 'invisible' &&
+      this.items.shots.some(
+        (s) => s.target === id && s.end?.reason === 'evaded' && s.end.at === this.elapsed,
+      )
+    const label = escaped
+      ? 'Missile esquivé • Invisible'
+      : kind === 'missile'
+        ? 'Missile sur ' + this.drivers[target].name
+        : kind === 'invisible'
+          ? 'Invisibilité • 8 s'
+          : 'Bombe lancée !'
+    this.notify(driver.name, label, driver.color)
+  }
+
   private advanceCars() {
+    const before = this.items.positions(this.cars)
     const grip = weatherGrip[this.course.weather]
     const len = this.track.length
     const lanes: Kart[][] = Array.from({ length: this.grid.lanes }, () => [])
@@ -295,6 +327,7 @@ export class Race {
       const old = car.progress
       if (this.items.has(id, 'freeze', this.elapsed)) continue
       const jumping = this.items.has(id, 'jump', this.elapsed)
+      const spinning = this.items.has(id, 'spin', this.elapsed)
       const fast = this.elapsed < car.turboUntil
       const slow = this.elapsed < car.slowUntil
       const curve = this.track.sample(old).bend
@@ -307,7 +340,7 @@ export class Race {
         variation *
         startPace *
         (1 - wetTurn) *
-        (jumping ? 0.65 : fast ? 1.8 : 1) *
+        (spinning ? 0.3 : jumping ? 0.65 : fast ? 1.8 : 1) *
         (slow ? 0.45 : 1)
       car.speed += (target - car.speed) * 0.14
       let step = car.speed * tick
@@ -331,6 +364,7 @@ export class Race {
       const lookAhead = gap * 1.7 + closing * 0.78
       if (
         !jumping &&
+        !spinning &&
         front < lookAhead &&
         this.elapsed >= car.changeAfter &&
         car.previousLane === car.lane
@@ -375,14 +409,30 @@ export class Race {
       step = Math.min(step, Math.max(0, front - gap))
       car.offset += (this.laneOffset(car.lane) - car.offset) * 0.24 * grip
       car.progress += step
-      const item = this.items.collect(car, old, this.elapsed)
-      if (item === 'jump') {
-        const show = this.director.onJump(this.elapsed, id)
+      const item = this.items.collect(car, old, this.elapsed, this.order)
+      if (item === 'bomb' || item === 'missile' || item === 'invisible') this.showBonus(item, id)
+      else if (item === 'jump') {
+        const show = this.director.onBonus(this.elapsed, id, 'jump')
         if (show || !this.drivers[id].bot) this.notify(this.drivers[id].name, 'Caisse piège !', 1)
       } else if (item && item !== 'turbo' && !this.drivers[id].bot) {
         const label = { shield: 'Bouclier • 5 s', magnet: 'Aimant • 6 s', block: 'Piège bloqué' }
         this.notify(this.drivers[id].name, label[item], this.drivers[id].color)
       }
+    }
+    const hits = this.items.moveShots(this.elapsed, this.cars, before)
+    const tracked = hits.length
+      ? this.director.state(this.stage, this.drivers, this.order[0]).shot?.id
+      : null
+    for (const { source, kind, victim, count } of hits) {
+      const pilot = this.drivers[source]
+      if (pilot.bot && this.drivers[victim].bot && tracked !== source) continue
+      this.notify(
+        pilot.name,
+        kind === 'bomb'
+          ? 'Bombe • ' + count + (count === 1 ? ' kart touché' : ' karts touchés')
+          : bonusNames.missile + ' • ' + this.drivers[victim].name,
+        pilot.color,
+      )
     }
     this.order.sort((a, b) => this.cars[b].progress - this.cars[a].progress)
   }
@@ -410,7 +460,7 @@ export class Race {
         6,
       )
     this.advanceCars()
-    this.director.update(this.elapsed, this.order, this.cars)
+    this.director.update(this.elapsed, this.order, this.cars, this.items.shots)
     const first = this.cars[this.order[0]]
     if (first.progress >= laps) {
       this.stage = 'podium'

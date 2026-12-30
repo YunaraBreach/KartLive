@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { colors } from '../../shared/protocol'
 import { trackFor, world } from '../../shared/courses'
+import { bonusNames } from '../../shared/items'
 import { shellPoint } from '../game/itemFX'
 import { packId } from '../game/camera'
 import { drivers, snapshot } from '../session'
@@ -10,6 +11,7 @@ const shot = computed(() => snapshot.value?.camera.shot)
 const driver = computed(() => drivers.value[shot.value?.id ?? -1])
 const position = computed(() => (snapshot.value?.order.indexOf(shot.value?.id ?? -1) ?? -1) + 1)
 const labels = {
+  ...bonusNames,
   shell: 'Carapace bleue',
   swap: 'Échange royal',
   jump: 'Caisse piège',
@@ -39,6 +41,10 @@ const secondary = computed(() => {
   if (!s) return
   const { swap, shell } = s.items
   if (swap) return dots.value[swap.target]
+  const projectile = s.items.shots.find(
+    (p) => p.source === shot.value?.id && p.kind === shot.value?.kind && !p.end,
+  )
+  if (projectile && !shell) return projectile
   if (shell?.outcome === 'flying')
     return shellPoint(shell, s.elapsed, s.motion[shell.target][0], 0, track.value)
 })

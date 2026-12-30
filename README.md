@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.4.1 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.5.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.4.0 à la v0.4.1, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.4.1 à la v0.5.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Choisir un pseudo, puis **Rejoindre**. Le nouveau pilote reprend un kart automatique avec sa position actuelle. **Cam** est déjà inscrit.
@@ -21,6 +21,26 @@ Pour passer de la v0.4.0 à la v0.4.1, arrêter le serveur avec Ctrl+C, récupé
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Missile, bombe et invisibilité · v0.5.0
+
+Les trois nouveaux bonus se ramassent et se déclenchent automatiquement pour les pilotes et les bots. Ils sont gratuits. Pour les tester sans attendre, sélectionne un pilote inscrit dans la [régie](http://localhost:5173/admin) et clique sur un des trois boutons **Bonus de piste**. Ces boutons simulent un ramassage sans retirer d’objet du circuit.
+
+| Objet | Effet |
+| --- | --- |
+| **Missile guidé** | Verrouille le kart classé juste devant pendant 0,7 s, puis le poursuit, même si les places changent. Une mire rouge signale la cible. Un mur arrête le missile. Le premier ou un pilote précédé d’un kart invisible laisse le bonus disponible. |
+| **Bombe roulante** | Part dans l’axe du kart au moment du tir. Elle traverse le groupe en ligne droite, sans limite de temps ni de distance. Chaque adversaire dans sa trajectoire subit au maximum un impact. La bombe disparaît au premier mur. |
+| **Invisibilité** | Protège pendant 8 s contre les deux nouvelles attaques. Les missiles déjà lancés perdent leur cible et les bombes traversent le kart sans le ralentir. Le public voit encore une silhouette translucide. |
+
+Un impact provoque une explosion et un tête-à-queue de 0,8 s avec perte de vitesse. Le tireur est épargné. Le bouclier classique conserve son rôle contre les caisses pièges et la carapace. En mode **Auto**, la caméra cadre certains tirs, suit la bombe et affiche le nombre de karts touchés. Les vues manuelles gardent leur cadrage.
+
+Le nombre d’emplacements et le délai de retour dépendent de la grille, bots compris. Les trois nouveaux bonus s’ajoutent aux 28 emplacements habituels. Les missiles et les bombes apparaissent trois secondes après le départ.
+
+| Karts | Missiles | Bombes | Invisibilités | Retour après ramassage |
+| --- | --- | --- | --- | --- |
+| 30 | 2 | 2 | 2 | 8 s |
+| 100 | 3 | 3 | 3 | 7 s |
+| 200 | 4 | 4 | 4 | 6 s |
 
 ## Pseudos au-dessus des karts · v0.4.1
 
@@ -93,7 +113,7 @@ Les karts ont trois carrosseries, des phares et des traînées colorées. Les ef
 
 ## Règles du prototype
 
-- Quatre circuits, 30, 100 ou 200 karts et 28 objets par tracé, dont 16 turbos. Les bots complètent la grille. Les positions de départ sont tirées au sort.
+- Quatre circuits, 30, 100 ou 200 karts et 34 à 40 emplacements par tracé, dont 16 turbos. Les bots complètent la grille. Les positions de départ sont tirées au sort.
 - Les pilotes anticipent les karts plus lents, vérifient les distances devant et derrière, puis réservent les deux voies pendant un dépassement. La distance de sécurité tient compte du rayon des virages.
 - La course se termine quand le premier pilote boucle trois tours. Le podium reprend les trois premiers du classement à cet instant. La prochaine grille apparaît sept secondes après le podium.
 - Un changement d’effectif relance la manche. Si la grille rétrécit, les premiers inscrits conservent leur place dans la limite de sa capacité.
@@ -121,6 +141,7 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `server/director.ts` choisit les temps forts pour tous les écrans. `src/game/camera.ts` calcule le cadrage et les transitions.
 - `src/game/nameplates.ts` projette les karts à l’écran et place les pseudos en tenant compte des autres karts, des objets et de la mini-carte.
 - `shared/items.ts` définit les emplacements et les durées. `server/items.ts` résout les contacts, les ramassages et les cadeaux.
+- `server/projectiles.ts` calcule le premier mur rencontré et les contacts avec les karts en mouvement entre deux pas de simulation.
 - `src/game/itemArt.ts` et `src/game/itemFX.ts` dessinent les objets et animent les effets à partir des états du serveur.
 - `server/race.ts` gère les manches, les trajectoires et le classement à 30 pas par seconde.
 - `server/live.ts` transmet 15 états par seconde via Socket.IO. Le client interpole les positions.

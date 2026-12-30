@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { jumpPose, timing, type Shell, type ItemState } from '../../shared/items'
+import { jumpPose, timing, type Shell, type Projectile, type ItemState } from '../../shared/items'
 import type { trackFor } from '../../shared/courses'
 
 type Layer = Phaser.GameObjects.Graphics
@@ -65,6 +65,61 @@ export function projectile(g: Layer, shell: Shell, t: number, p: number, lane: n
   return tip
 }
 
+// Square lock-on reticle, rolling fuse trail and a short-lived impact. All
+// frames follow the server clock, even after a pause or a late connection.
+export function shotFX(g: Layer, shot: Projectile, t: number, target?: Point) {
+  const { x, y, end } = shot
+  const bomb = shot.kind === 'bomb'
+  const color = bomb ? 0xff9635 : 0xff456e
+  if (end && t >= end.at) {
+    const f = (t - end.at) / timing.blast
+    const escaped = end.reason === 'evaded'
+    burst(g, x, y, f, escaped ? 0x9ba6ff : color, escaped ? 16 : 30)
+    if (!escaped) burst(g, x, y, f * 1.6, 0xffed86, 17)
+    return false
+  }
+  if (t < shot.at) return false
+  if (target) {
+    const r = 13 + Math.max(0, 1 - (t - shot.at) / timing.lock) * 11
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        const x = target.x + sx * r,
+          y = target.y + sy * r
+        for (const [width, tint] of [
+          [3.5, 0x3f112e],
+          [2, 0xff3868],
+        ]) {
+          g.lineStyle(width, tint)
+            .beginPath()
+            .moveTo(x - sx * 7, y)
+            .lineTo(x, y)
+            .lineTo(x, y - sy * 7)
+            .strokePath()
+        }
+        g.fillStyle(0xfff0cc).fillRect(x - 1, y - 1, 2, 2)
+      }
+    if (t - shot.at < timing.lock) return false
+  }
+  const dx = Math.cos(shot.angle),
+    dy = Math.sin(shot.angle)
+  const trail = Math.min(32, Math.max(0, t - shot.at - (bomb ? 0 : timing.lock)) * 320)
+  g.lineStyle(7, color, 0.32)
+    .lineBetween(x, y, x - trail * dx, y - trail * dy)
+    .lineStyle(2.4, 0xffdd85, 0.9)
+    .lineBetween(x, y, x - trail * dx * 0.8, y - trail * dy * 0.8)
+  for (let i = 0; i < 8; i++) {
+    const u = (t * 4 + i / 8) % 1,
+      s = u * 5 * Math.sin(i * 37 + t * 11)
+    g.fillStyle(i % 2 ? color : 0xfff68a, 1 - u).fillRect(
+      x - dx * trail * u + dy * s,
+      y - dy * trail * u - dx * s,
+      2.4,
+      2.4,
+    )
+  }
+  return true
+}
+
 export function kartFX(
   floor: Layer,
   g: Layer,
@@ -99,6 +154,36 @@ export function kartFX(
   }
   if (!status) return
   const { jump = 0, shield = 0, magnet = 0, block = 0, bump = 0, freeze = 0 } = status
+  if (status.dodge && status.dodge > t)
+    burst(g, x, y, 1 - (status.dodge - t) / timing.dodge, 0xb7afff, 21)
+  if ((status.invisible ?? 0) > t) {
+    // Let viewers follow the silhouette even while opponents lose their lock.
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * tau - t * 1.5,
+        r = 12 + Math.sin(5 * t + i)
+      g.fillStyle(i % 3 ? 0xc2baff : 0x9cffff, 0.9).fillRect(
+        x + Math.cos(a) * r - 1.6,
+        y + Math.sin(a) * r - 0.8,
+        3.2,
+        1.6,
+      )
+    }
+    const scan = (t * 1.75) % 1
+    g.fillStyle(0xcbbaff, Math.sin(scan * Math.PI) * 0.66).fillRect(x - 10, y + scan * 20 - 10, 20, 1.3)
+  }
+  if ((status.spin ?? 0) > t) {
+    const f = 1 - (status.spin! - t) / timing.spin
+    burst(g, x, y, f * 1.3, 0xff8624, 22)
+    burst(g, x, y, f * 2, 0xffed76, 14)
+    if (f >= 0 && f < 0.45) g.fillStyle(0xfffaad, 0.8 * (1 - f / 0.45)).fillCircle(x, y, 11 + f * 10)
+    for (let i = 0; i < 3; i++) {
+      const a = t * 10 + (tau * i) / 3
+      g.lineStyle(1.5, 0xffda49, 1 - f)
+        .beginPath()
+        .arc(x, y, 12, a, a + 1.35)
+        .strokePath()
+    }
+  }
   if (shield > t) {
     const r = 13 + Math.sin(t * 7) * 0.7
     g.fillStyle(0x43ffce, 0.12)

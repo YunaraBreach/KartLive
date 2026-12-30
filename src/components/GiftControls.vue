@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { gifts, giftProblem, itemColors } from '../../shared/items'
+import {
+  bonusNames,
+  bonusProblem,
+  bonusRules,
+  bonuses,
+  gifts,
+  giftProblem,
+  itemColors,
+} from '../../shared/items'
 import { laps } from '../../shared/protocol'
 import { iconUrl } from '../game/itemArt'
 import { drivers, send, snapshot } from '../session'
@@ -9,6 +17,24 @@ const props = defineProps<{ id: number; name: string }>()
 const names = { swap: 'Échange royal', shell: 'Carapace bleue' }
 const effects = { swap: 'Prendre la 1ʳᵉ place', shell: 'Arrêt du leader · 1,5 s' }
 const leader = computed(() => drivers.value[snapshot.value?.order[0] ?? -1]?.name)
+const rules = computed(() => bonusRules(drivers.value.length))
+const help = {
+  missile: 'Vise le pilote juste devant et peut heurter un mur.',
+  bomb: 'Traverse le peloton en ligne droite jusqu’au premier mur.',
+  invisible: 'Évite tous les missiles et les bombes pendant 8 s.',
+}
+const trials = computed(() => {
+  const s = snapshot.value
+  return bonuses.map((kind) => ({
+    kind,
+    problem:
+      !s || s.stage !== 'race'
+        ? 'En attente du départ'
+        : s.paused
+          ? 'Course en pause'
+          : bonusProblem(kind, props.id, s.order, s.elapsed, s.items),
+  }))
+})
 const options = computed(() => {
   const s = snapshot.value
   return gifts.map((gift) => {
@@ -44,8 +70,38 @@ const options = computed(() => {
       </button>
     </div>
     <p>Un échange par pilote et par course. Les deux cadeaux se bloquent à 70 % du dernier tour.</p>
+    <div class="heading trials">
+      <span>Bonus de piste</span
+      ><small>{{ rules.copies }} de chaque · retour {{ rules.respawn }} s</small>
+    </div>
+    <div class="samples">
+      <button
+        v-for="{ kind, problem } in trials"
+        :key="kind"
+        :disabled="!!problem"
+        :aria-label="bonusNames[kind]"
+        :title="problem || help[kind]"
+        :style="{ '--accent': itemColors[kind] }"
+        @click="send({ type: 'pickup', kind, name: name.trim() })"
+      >
+        <img :src="iconUrl(kind)" alt="" />
+        {{ bonusNames[kind] }}
+        <small>{{
+          problem ||
+          (kind === 'invisible' ? '8 secondes' : kind === 'bomb' ? 'Ligne droite' : 'Pilote devant')
+        }}</small>
+      </button>
+    </div>
+    <p>Ramassage automatique en course. Clique pour simuler un ramassage avec le pilote sélectionné.</p>
     <details>
       <summary>Objets sur la piste</summary>
+      <div v-for="kind in bonuses" :key="kind">
+        <img :src="iconUrl(kind)" alt="" />
+        <span
+          ><b>{{ bonusNames[kind] }}</b
+          >{{ help[kind] }}</span
+        >
+      </div>
       <div>
         <img :src="iconUrl('trap')" alt="" /><span
           ><b>Caisse piège</b>Le kart bondit et ralentit à l’impact.</span
@@ -93,6 +149,30 @@ button {
   text-align: left;
   background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 16%, #130f27), #17142c);
   border-color: color-mix(in srgb, var(--accent) 48%, #17142c);
+}
+.trials {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #373252;
+}
+.samples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.samples button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 9px 2px;
+  font-size: clamp(11px, 3vw, 13px);
+}
+.samples small {
+  margin-top: auto;
+  font-size: 11px;
 }
 button:disabled {
   opacity: 0.7;

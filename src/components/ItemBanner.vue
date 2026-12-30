@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { itemColors, timing } from '../../shared/items'
+import { bonusNames, itemColors, timing } from '../../shared/items'
 import { iconUrl } from '../game/itemArt'
 import { drivers, snapshot } from '../session'
 
@@ -34,7 +34,51 @@ const banner = computed(() => {
     }
   }
   const id = s.camera.shot?.id ?? s.focus
-  if (id == null || !active[id]) return
+  if (id == null) return
+  const view = s.camera.shot
+  const dodge = active[id]?.dodge
+  if (dodge && dodge > t)
+    return {
+      icon: 'invisible' as const,
+      title: 'Bombe esquivée',
+      text: name(id),
+      value: 'Indemne',
+      fraction: (dodge - t) / timing.dodge,
+    }
+  const shot =
+    s.items.shots.find((p) => view && p.at === view.since && p.kind === view.kind && p.source === id) ??
+    [...s.items.shots].reverse().find((p) => p.source === id)
+  const escaped = s.items.shots.some((p) => p.target === id && p.end?.reason === 'evaded')
+  if (shot) {
+    const hits = shot.hits.length
+    const missile = shot.kind === 'missile'
+    const title =
+      shot.end?.reason === 'evaded'
+        ? 'Cible invisible'
+        : shot.end?.reason === 'wall'
+          ? 'Impact sur le mur'
+          : bonusNames[shot.kind]
+    return {
+      icon: shot.kind,
+      title,
+      text: shot.target === null ? name(id) : name(id) + ' → ' + name(shot.target),
+      value: missile
+        ? shot.end
+          ? hits
+            ? 'Touché'
+            : 'Évité'
+          : t - shot.at < timing.lock
+            ? 'Ciblage'
+            : 'En vol'
+        : hits + (hits <= 1 ? ' impact' : ' impacts'),
+      fraction: shot.end
+        ? 1 - (t - shot.end.at) / timing.blast
+        : missile
+          ? Math.min(1, (t - shot.at) / timing.lock)
+          : 1,
+    }
+  }
+  if (!active[id]) return
   const a = active[id]
   if (a.jump && a.jump + timing.landing > t)
     return {
@@ -52,12 +96,19 @@ const banner = computed(() => {
       value: 'Paré !',
       fraction: (a.block - t) / 0.55,
     }
-  for (const kind of ['shield', 'magnet'] as const) {
+  for (const kind of ['invisible', 'shield', 'magnet'] as const) {
     const left = (a[kind] ?? 0) - t
     if (left > 0)
       return {
         icon: kind,
-        title: kind === 'shield' ? 'Bouclier' : 'Aimant à turbos',
+        title:
+          kind === 'invisible'
+            ? escaped
+              ? 'Missile esquivé'
+              : bonusNames.invisible
+            : kind === 'shield'
+              ? 'Bouclier'
+              : 'Aimant à turbos',
         text: name(id),
         value: Math.ceil(left) + ' s',
         fraction: left / timing[kind],

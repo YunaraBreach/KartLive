@@ -1,5 +1,10 @@
 // Times are measured on the server's race clock, including for late joiners.
 export const timing = {
+  invisible: 8,
+  lock: 0.7,
+  spin: 0.8,
+  blast: 0.56,
+  dodge: 0.7,
   jump: 0.96,
   landing: 0.24,
   shield: 5,
@@ -19,6 +24,9 @@ export const timing = {
 export const gifts = ['swap', 'shell'] as const
 export type Gift = (typeof gifts)[number]
 export const itemColors = {
+  missile: '#ff638a',
+  bomb: '#ff9e38',
+  invisible: '#a8abff',
   turbo: '#ffda39',
   shield: '#4fffc3',
   trap: '#ff565e',
@@ -28,8 +36,23 @@ export const itemColors = {
 }
 export type Pickup = Exclude<keyof typeof itemColors, Gift>
 
-// Distance along the lap, offset across the asphalt, type.
-export const boxes: ReadonlyArray<readonly [number, number, Pickup]> = [
+export const bonuses = ['missile', 'bomb', 'invisible'] as const
+export type Bonus = (typeof bonuses)[number]
+export const bonusNames = {
+  missile: 'Missile guidé',
+  bomb: 'Bombe roulante',
+  invisible: 'Invisibilité',
+}
+
+export function bonusRules(count: number) {
+  if (count >= 200) return { copies: 4, respawn: 6 }
+  if (count >= 100) return { copies: 3, respawn: 7 }
+  return { copies: 2, respawn: 8 }
+}
+
+// Distance along the lap, offset across the asphalt, type, optional group.
+// The first two groups are always present. Bigger grids open extra rows.
+export const boxes: ReadonlyArray<readonly [number, number, Pickup, number?]> = [
   [0.045, 21, 'turbo'],
   [0.082, -11, 'trap'],
   [0.118, -31, 'turbo'],
@@ -58,20 +81,61 @@ export const boxes: ReadonlyArray<readonly [number, number, Pickup]> = [
   [0.852, 0, 'trap'],
   [0.893, 32, 'turbo'],
   [0.947, -43, 'turbo'],
+  [0.025, 0, 'bomb', 1],
+  [0.196, -32, 'invisible', 1],
+  [0.343, 20, 'missile', 1],
+  [0.566, 32, 'bomb', 2],
+  [0.706, 0, 'invisible', 2],
+  [0.877, -20, 'missile', 2],
+  [0.136, -11, 'bomb', 3],
+  [0.462, 43, 'invisible', 3],
+  [0.648, -32, 'missile', 3],
+  [0.279, 32, 'missile', 4],
+  [0.928, -21, 'bomb', 4],
+  [0.758, -43, 'invisible', 4],
 ]
 
-export type Impact = 'jump' | 'shield' | 'magnet' | 'block' | 'bump' | 'freeze'
+export type Projectile = {
+  id: number
+  source: number
+  target: number | null
+  kind: 'missile' | 'bomb'
+  at: number
+  x: number
+  y: number
+  angle: number
+  hits: number[]
+  dodges: number[]
+  end?: { at: number; reason: 'wall' | 'impact' | 'evaded' }
+}
+
+export type Impact =
+  'dodge' | 'invisible' | 'spin' | 'jump' | 'shield' | 'magnet' | 'block' | 'bump' | 'freeze'
 export type Status = Partial<Record<Impact, number>>
 type Cast = { source: number; target: number; at: number }
 export type Swap = Cast & { rank: number }
 export type Shell = Cast & { from: number; offset: number; outcome: 'flying' | 'blocked' | 'hit' }
 export type ItemState = {
+  shots: Projectile[]
   active: Record<number, Status>
   swap: Swap | null
   shell: Shell | null
   usedSwap: number[]
   swapReady: number
   shellReady: number
+}
+
+// The missile can lock just one rank ahead, never skip an invisible driver.
+export function bonusProblem(kind: Bonus, id: number, order: number[], t: number, state: ItemState) {
+  if (id < 0) return 'Rejoins la course'
+  if (kind === 'invisible') return (state.active[id]?.invisible ?? 0) > t + 1e-8 ? 'Déjà invisible' : ''
+  if (state.shots.some((s) => s.source === id && s.kind === kind && !s.end)) return 'Tir en cours'
+  if (kind === 'missile') {
+    const rank = order.indexOf(id)
+    if (rank < 1) return 'Déjà en tête'
+    if ((state.active[order[rank - 1]]?.invisible ?? 0) > t + 1e-8) return 'Cible invisible'
+  }
+  return ''
 }
 
 // Shared by the console and the authoritative server. A refused gift never

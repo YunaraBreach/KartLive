@@ -21,6 +21,8 @@ const status = computed(() => {
   if (!s) return ''
   const a = s.items.active[id.value]
   const labels = {
+    invisible: 'Invisible',
+    spin: 'Tête-à-queue',
     freeze: 'Immobilisé',
     jump: 'En vol',
     block: 'Parade',

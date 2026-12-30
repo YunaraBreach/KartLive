@@ -1,7 +1,7 @@
 import { world } from '../../shared/courses'
 import type { CameraState } from '../../shared/protocol'
 
-export type Subject = { x: number; y: number; angle: number; boosted: boolean }
+export type Subject = { x: number; y: number; angle: number; boosted: boolean; span?: number }
 export type Pose = { x: number; y: number; zoom: number; rotation: number }
 
 export const fullZoom = 360 / world.width
@@ -48,12 +48,16 @@ export class CameraRig {
     const shot = state.shot
     const chasing = shot?.view === 'chase'
     const target = shot?.id ?? -1
-    // A short jump or teleport would finish before a cross-track pan.
+    // A short jump, attack or teleport would finish before a cross-track pan.
     // Cut to the new location and then ease in the final zoom.
     if (
       subject &&
       shot &&
-      (shot.kind === 'swap' || shot.kind === 'jump') &&
+      (shot.kind === 'swap' ||
+        shot.kind === 'jump' ||
+        shot.kind === 'bomb' ||
+        shot.kind === 'missile' ||
+        shot.kind === 'invisible') &&
       this.lastCut !== shot.since
     ) {
       this.lastCut = shot.since
@@ -79,15 +83,21 @@ export class CameraRig {
       this.driver = target
       // Place the kart slightly below the middle of the chase frame.
       const ahead = chasing ? 35 : shot ? 19 : 32
-      const ease = approach(chasing ? 10 : 7, dt)
+      const ease = approach(
+        shot?.kind === 'bomb' || shot?.kind === 'missile' ? 15 : chasing ? 10 : 7,
+        dt,
+      )
       this.center.x += (subject.x + Math.cos(subject.angle) * ahead - this.center.x) * ease
       this.center.y += (subject.y + Math.sin(subject.angle) * ahead - this.center.y) * ease
     }
-    const followZoom =
+    const defaultZoom =
       ((chasing ? 2.38 : shot ? 1.87 : 1.02) + (count === 200 ? 0.12 : count === 30 ? -0.06 : 0)) /
       fullZoom
     // Smoothstep both ends of a shot. Ease the subject's *screen* offset
     // separately so zoom never pushes an outside-lane kart out of frame.
+    const followZoom = subject?.span
+      ? Math.min(defaultZoom, Math.max(1, 202 / (subject.span * fullZoom)))
+      : defaultZoom
     if (framing) {
       this.travel = Math.min(1, this.travel + dt / 0.85)
       this.zoom += (followZoom - this.zoom) * approach(6, dt)
