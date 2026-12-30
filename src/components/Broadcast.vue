@@ -3,9 +3,10 @@ import { computed } from 'vue'
 import { courseNames, skies } from '../../shared/courses'
 import { holdTime } from '../../shared/road'
 import { colors, laps } from '../../shared/protocol'
-import { snapshot as race, drivers, timer, connected } from '../session'
+import { snapshot as race, drivers, connected } from '../session'
 import { carPreview } from '../game/champion'
 import Track from './Track.vue'
+import DailyLeaders from './DailyLeaders.vue'
 import ItemBanner from './ItemBanner.vue'
 import ShotOverlay from './ShotOverlay.vue'
 
@@ -152,15 +153,15 @@ const lap = computed(() => {
           <span v-else>Tape <strong>!play</strong> pour courir</span>
           <i class="flag"></i>
         </div>
-        <div class="ticker" v-if="race">
-          <div class="ticker-label">
-            <span>FIL DE COURSE</span
-            ><span>N° {{ race.round }} &nbsp; / &nbsp; {{ timer(race.elapsed) }}</span>
+        <div v-if="race" class="feed-bottom">
+          <div class="ticker">
+            <div class="ticker-label">Fil de course</div>
+            <div v-for="event in race.activity.slice(0, 2)" :key="event.id" class="news">
+              <b :style="{ color: colors[event.color] }">{{ event.sender }}</b>
+              <span>{{ event.message }}</span>
+            </div>
           </div>
-          <div v-for="event in race.activity.slice(0, 2)" :key="event.id" class="news">
-            <b :style="{ color: colors[event.color] }">{{ event.sender }}</b>
-            {{ event.message }}
-          </div>
+          <DailyLeaders :entries="race.daily" :winner="race.stage === 'podium' ? top[0] : undefined" />
         </div>
       </div>
     </section>
@@ -430,23 +431,35 @@ const lap = computed(() => {
 .cta .flag {
   opacity: 0.55;
 }
+.feed-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44cqw;
+  gap: 2cqw;
+  margin: 1.55cqw 0 0;
+}
 .ticker {
-  padding: 3cqw 1cqw 0;
+  padding-left: 1cqw;
 }
 .ticker-label {
-  margin-bottom: 1.25cqw;
   font-size: 3.2cqw;
-  color: #9e94bf;
+  line-height: 4cqw;
+  color: #bab1db;
+  text-transform: uppercase;
 }
 .news {
-  font-size: 3.55cqw;
-  line-height: 5.5cqw;
+  margin-top: 0.55cqw;
+  font: 500 3.55cqw/3.65cqw 'Barlow Condensed';
+  color: #ddd9f5;
+}
+.news b,
+.news span {
+  display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .news b {
-  margin-right: 1.3cqw;
+  font: 700 3.28cqw/3.72cqw 'Exo 2';
 }
 
 .tree {

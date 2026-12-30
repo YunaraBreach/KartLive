@@ -113,7 +113,7 @@ test('le guide suit la fenêtre du boost, le bord du tremplin et la fin du derni
   assert.equal(next(0.29)?.strip, ramp)
   assert.equal(next(0.78)?.strip, ramp)
   assert.equal(next(0.79)?.strip, pad)
-  assert.equal(next(2.79), undefined)
+  assert.equal(next(laps - 0.21), undefined)
   assert.equal(movesTo(pad, 0), 1)
   assert.equal(movesTo(pad, 5), -3)
 })
@@ -158,12 +158,19 @@ test('sur Col Sakura, right permet de prendre un boost manqué en pilotage autom
   assert.equal(s.motion[0][1], -18)
   assert.equal(steer(r, 'right'), undefined)
   assert.equal(r.snapshot().camera.shot?.kind, 'steer')
-  assert.equal(frames(r, 49).items.active[0]?.pad, undefined)
-  const hit = frames(r, 1)
+  let hit = r.snapshot()
+  for (let i = 0; i < holdTime / tick && !hit.items.active[0]?.pad; i++) hit = frames(r, 1)
+  assert.ok(hit.items.active[0]?.pad)
   assert.ok(Math.abs(hit.motion[0][1]) < 1)
   assert.equal(hit.motion[0][2], 1)
   assert.ok(Math.abs(hit.items.active[0].pad! - hit.elapsed - timing.pad) < 0.001)
-  assert.equal(frames(auto, 872).items.active[0]?.pad, undefined)
+  // Compare the same stretch of road rather than assuming equal speeds.
+  let other = frames(auto, 822)
+  for (let i = 0; i < holdTime / tick && other.motion[0][0] < hit.motion[0][0] + 0.025; i++) {
+    other = frames(auto, 1)
+    assert.equal(other.items.active[0]?.pad, undefined)
+  }
+  assert.ok(other.motion[0][0] >= hit.motion[0][0] + 0.025)
   assert.equal(frames(r, 61).motion[0][2], 0)
 })
 test('dans le trafic, la consigne attend une ouverture puis le kart décolle et atterrit', () => {

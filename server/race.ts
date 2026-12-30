@@ -19,6 +19,7 @@ import {
   type Strip,
 } from '../shared/road.ts'
 import { makeRoad, crossedStrip } from './road.ts'
+import { DailyWins } from './daily.ts'
 import { Director } from './director.ts'
 import { RaceItems, type Kart } from './items.ts'
 import { bonusNames, giftNames, isPower, timing, type Bonus } from '../shared/items.ts'
@@ -101,6 +102,7 @@ export class Race {
   constructor(
     count: Density = 100,
     private random = Math.random,
+    private daily = new DailyWins(),
   ) {
     this.start(count)
   }
@@ -156,7 +158,7 @@ export class Race {
     this.focusId = this.champion ?? 0
     this.focusUntil = 5
     this.lightningUntil = 0
-    this.items = new RaceItems(this.track, count)
+    this.items = new RaceItems(this.track, count, this.round)
     this.nextEvent = 4
     this.grid = gridFor(count)
     // A staggered grid leaves a free lane between starters. Each wave
@@ -561,7 +563,7 @@ export class Race {
       else {
         this.stage = 'race'
         this.remaining = 0
-        this.notify('Départ', 'Trois tours • Plein gaz !', 4)
+        this.notify('Départ', laps + ' tours • Plein gaz !', 4)
         if (this.champion !== null) {
           this.director.onChampion(this.champion)
           this.notify(this.drivers[this.champion].name, 'Berline du champion', 2)
@@ -584,7 +586,9 @@ export class Race {
     if (first.progress >= laps) {
       this.stage = 'podium'
       this.remaining = 7
-      this.notify(this.drivers[first.id].name, 'Victoire • ' + courseNames[this.course.layout], 2)
+      const winner = this.drivers[first.id]
+      const wins = this.daily.award(winner)
+      this.notify(winner.name, wins + (wins === 1 ? ' victoire' : ' victoires') + ' aujourd’hui', 2)
     } else if (this.elapsed >= this.nextEvent) {
       this.nextEvent = this.elapsed + 5
       const id = this.order.find((i) => this.cars[i].turboUntil > this.elapsed)
@@ -620,6 +624,7 @@ export class Race {
       ...this.items.snapshot(this.elapsed),
       lightning: this.lightningUntil > this.elapsed,
       activity: [...this.activity],
+      daily: this.daily.leaders(),
     }
   }
 }

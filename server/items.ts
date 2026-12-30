@@ -37,6 +37,10 @@ function slot(car: Kart) {
   return { progress, lane, offset, previousLane, changeAfter, setback, speed }
 }
 
+// Rotate the enabled slots. Over five rounds each turbo is available
+// three times, keeping the distribution even across the circuit.
+const turboRotation = [true, false, true, false, true]
+
 export class RaceItems {
   // The grid has a short safe launch. Hide objects until they can be hit.
   private ready: number[]
@@ -46,9 +50,12 @@ export class RaceItems {
   constructor(
     private readonly track = trackFor('city'),
     count = 100,
+    round = 1,
   ) {
     this.rules = bonusRules(count)
+    let turbo = round - 1
     this.ready = boxes.map(([, , kind, group]) => {
+      if (kind === 'turbo' && !turboRotation[turbo++ % turboRotation.length]) return Infinity
       if (group) return group > this.rules.copies ? Infinity : kind === 'invisible' ? 0 : 3
       return kind === 'trap' ? 2 : kind === 'turbo' ? 2.5 : 0
     })

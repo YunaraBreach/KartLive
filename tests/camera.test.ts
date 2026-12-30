@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { densities } from '../shared/protocol'
+import { densities, laps } from '../shared/protocol'
 import type { CameraState } from '../shared/protocol'
 import { CameraRig } from '../src/game/camera'
 import { Race } from '../server/race'
@@ -61,7 +61,7 @@ test('la réalisation détecte le leader, un gain de places et le sprint final',
   assert.equal(shot?.kind, 'climb')
   assert.equal(shot?.gain, 2)
   assert.equal(shot?.id, 1)
-  cars[0].progress = 2.91
+  cars[0].progress = laps - 0.09
   d.update(22, [0, 1, 2, 3], cars)
   assert.equal(d.state('race', drivers, 0).shot?.kind, 'finish')
 })

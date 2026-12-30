@@ -202,6 +202,16 @@ test('le piège se déclenche au passage, le kart décolle et reprend contact', 
   assert.equal(checkPickup(items, driver, 'trap', 14.6), 'jump')
 })
 
+test('un emplacement désactivé reste invisible et ne déclenche pas de turbo, même avec un aimant', () => {
+  const items = new RaceItems(undefined, 30, 2),
+    car = kart(0)
+  assert.equal(items.snapshot(3).boxes[0], false)
+  assert.equal(checkPickup(items, car, 'magnet', 5), 'magnet')
+  assert.equal(checkPickup(items, car, 'turbo', 6), undefined)
+  assert.equal(car.turboUntil, 0)
+  assert.equal(items.snapshot(99).boxes[0], false)
+})
+
 test('l’aimant étend seulement la prise des turbos et expire', () => {
   const items = new RaceItems(),
     car = kart(0)

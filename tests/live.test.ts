@@ -5,6 +5,8 @@ import { once } from 'node:events'
 import { io as connect } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import type { ClientEvents, ServerEvents, Snapshot } from '../shared/protocol'
+import { DailyWins } from '../server/daily'
+import { Race } from '../server/race'
 import { attachRace } from '../server/live'
 
 type Client = Socket<ServerEvents, ClientEvents>
@@ -25,7 +27,9 @@ test(
   { timeout: 8000 },
   async (t) => {
     const http = createServer()
-    const io = attachRace(http)
+    const board = new DailyWins()
+    board.award({ name: 'Lina', bot: false, color: 1 })
+    const io = attachRace(http, new Race(100, Math.random, board))
     http.listen(0, '127.0.0.1')
     await once(http, 'listening')
     const address = http.address()
@@ -50,6 +54,8 @@ test(
     const admin = open()
     const [a, b] = await Promise.all([frame(output, () => true), frame(admin, () => true)])
     assert.equal(a.round, b.round)
+    assert.deepEqual(a.daily, [{ name: 'Lina', bot: false, wins: 1 }])
+    assert.deepEqual(a.daily, b.daily)
     const changed = frame(output, (s) => s.motion.length === 200)
     admin.emit('control', { type: 'density', count: 200 }, () => {})
     const next = await changed
@@ -81,6 +87,7 @@ test(
     const expected = await frozen
     const restored = await frame(output.connect(), () => true)
     assert.deepEqual(restored, expected)
+    assert.deepEqual(restored.daily, a.daily)
 
     const external = open('https://example.org')
     await new Promise<void>((resolve) => external.once('connect_error', () => resolve()))

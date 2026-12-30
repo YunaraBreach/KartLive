@@ -4,7 +4,7 @@ import type { Strip, Steering } from './road.ts'
 import type { Conditions } from './courses.ts'
 export const densities = [30, 100, 200] as const
 export type Density = (typeof densities)[number]
-export const laps = 3
+export const laps = 4
 export const tick = 1 / 30
 export const snapshotInterval = 2 * tick
 export const actions = [
@@ -77,6 +77,7 @@ export type Control =
   | { type: 'chat'; name: string; command: Command }
 
 export type Driver = { name: string; bot: boolean; color: number }
+export type DailyEntry = Pick<Driver, 'name' | 'bot'> & { wins: number }
 export type Activity = { id: number; sender: string; message: string; color: number }
 export type Stage = 'grid' | 'race' | 'podium'
 export type Motion = [progress: number, offset: number, effect: 0 | 1 | 2]
@@ -100,6 +101,7 @@ export interface Snapshot {
   items: ItemState
   lightning: boolean
   activity: Activity[]
+  daily: DailyEntry[]
 }
 
 export interface ServerEvents {
