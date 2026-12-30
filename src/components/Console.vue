@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import GiftControls from './GiftControls.vue'
+import AudioControls from './AudioControls.vue'
 import CameraControls from './CameraControls.vue'
 import { version } from '../../package.json'
 import { courseNames, skies, type Conditions } from '../../shared/courses'
@@ -116,6 +117,7 @@ function submit() {
         </div>
       </section>
       <CameraControls />
+      <AudioControls />
       <section class="card">
         <div class="row">
           <h2>Simuler le chat</h2>

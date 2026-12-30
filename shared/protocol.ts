@@ -47,7 +47,12 @@ export type CameraState = {
   shot: Shot | null
 }
 
+export type SoundMix = { music: number; effects: number; muted: boolean }
+export const initialMix: SoundMix = { music: 20, effects: 30, muted: false }
+
 export type Control =
+  | { type: 'volume'; channel: 'music' | 'effects'; value: number }
+  | { type: 'mute'; enabled: boolean }
   | CameraAction
   | { type: 'layout'; value: Conditions['preset'] }
   | { type: 'weather'; value: Conditions['forecast'] }
@@ -72,6 +77,7 @@ export interface Snapshot {
   order: number[]
   course: Conditions
   camera: CameraState
+  sound: SoundMix
   focus: number | null
   boxes: boolean[]
   items: ItemState
@@ -117,6 +123,17 @@ export function validControl(value: unknown): value is Control {
         'name' in value &&
         (value.name === null || (typeof value.name === 'string' && value.name.length <= 28))
       )
+    case 'volume':
+      return (
+        'channel' in value &&
+        (value.channel === 'music' || value.channel === 'effects') &&
+        'value' in value &&
+        typeof value.value === 'number' &&
+        Number.isInteger(value.value) &&
+        value.value >= 0 &&
+        value.value <= 100
+      )
+    case 'mute':
     case 'shake':
       return 'enabled' in value && typeof value.enabled === 'boolean'
     case 'density':

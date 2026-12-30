@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { bonuses, boxes, timing } from '../../shared/items'
 import { colors, snapshotInterval } from '../../shared/protocol'
 import type { Snapshot } from '../../shared/protocol'
+import { soundFrame } from '../audio'
 import { drivers, snapshot } from '../session'
 import { itemArt } from './itemArt'
 import { kartFX, projectile, shotFX } from './itemFX'
@@ -281,6 +282,7 @@ class PixelCity extends Phaser.Scene {
       if (focus) this.mark(i, x, y, t, pose.zoom, !!shot)
     })
     this.effects.end(t)
+    soundFrame(data, pose, (id) => ({ x: this.sprites[id].x / scale, y: this.sprites[id].y / scale }))
     this.names.draw(
       data,
       drivers.value,

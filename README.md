@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.5.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.6.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.4.1 à la v0.5.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.5.0 à la v0.6.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Choisir un pseudo, puis **Rejoindre**. Le nouveau pilote reprend un kart automatique avec sa position actuelle. **Cam** est déjà inscrit.
@@ -21,6 +21,18 @@ Pour passer de la v0.4.1 à la v0.5.0, arrêter le serveur avec Ctrl+C, récupé
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Son du live · v0.6.0
+
+La [diffusion](http://localhost:5173/) joue une boucle instrumentale originale. Si le navigateur bloque le démarrage, clique une fois dans la vue de course ou sur **Activer le son**. Dans OBS, utilise **Interagir** sur la source navigateur pour cliquer dans la course si nécessaire. Aucun bouton ne se superpose à la vidéo verticale.
+
+Dans la [régie](http://localhost:5173/admin), **Son du live** règle la musique (20 % au départ) et les bruitages (30 %) séparément. **Couper le son** garde les niveaux en mémoire. Les réglages s’appliquent aux fenêtres connectées et restent actifs entre les courses, jusqu’à l’arrêt du serveur. La pause de la course coupe aussi le son.
+
+**Écouter ici** active le son sur cet onglet de régie uniquement. Laisse l’écoute locale coupée si tu entends déjà la diffusion sur tes enceintes pour éviter un écho. **Arrêter l’écoute** laisse la diffusion intacte.
+
+- **Circuit** et les plans larges en **Auto** laissent la musique seule.
+- **Drone**, **Poursuite** et les gros plans en **Auto** font entendre les turbos, les tirs, les explosions, les contacts, les sauts et les bonus proches. Le son s’atténue vers les bords de l’image et suit la position gauche ou droite à l’écran. Les impacts rapprochés sont regroupés.
+- Pour comparer, active **Écouter ici**, suis **Cam** en **Drone**, puis teste **Turbo** et **Bombe roulante** en course. Repasse en **Circuit** pour entendre la musique seule.
 
 ## Missile, bombe et invisibilité · v0.5.0
 
@@ -139,6 +151,7 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `src/game/` contient la scène Phaser, les décors et les sprites dessinés en code.
 - `shared/courses.ts` décrit les tracés, la météo et la grille. Le serveur, les karts, le fond de piste et la mini-carte utilisent les mêmes coordonnées.
 - `server/director.ts` choisit les temps forts pour tous les écrans. `src/game/camera.ts` calcule le cadrage et les transitions.
+- `src/audio.ts` gère l’écoute locale et le démarrage du son. `src/game/soundCues.ts` repère les nouveaux événements à proximité de la caméra. `src/game/soundMix.ts` joue la boucle locale `public/audio/pixel-night.mp3` et transforme de courts extraits de percussions et de clavier de ce morceau en bruitages avec Web Audio.
 - `src/game/nameplates.ts` projette les karts à l’écran et place les pseudos en tenant compte des autres karts, des objets et de la mini-carte.
 - `shared/items.ts` définit les emplacements et les durées. `server/items.ts` résout les contacts, les ramassages et les cadeaux.
 - `server/projectiles.ts` calcule le premier mur rencontré et les contacts avec les karts en mouvement entre deux pas de simulation.

@@ -13,7 +13,7 @@ import type { Conditions } from '../shared/courses.ts'
 import { Director } from './director.ts'
 import { RaceItems, type Kart } from './items.ts'
 import { bonusNames, timing, type Bonus } from '../shared/items.ts'
-import { laps, tick, validControl } from '../shared/protocol.ts'
+import { initialMix, laps, tick, validControl } from '../shared/protocol.ts'
 import type { Activity, Density, Driver, Snapshot, Stage } from '../shared/protocol.ts'
 
 const handles = [
@@ -64,6 +64,7 @@ const rounded = (t: number) => Math.round(t * 1000) / 1000
 
 export class Race {
   drivers: Driver[] = []
+  private sound = { ...initialMix }
   private readonly director = new Director()
   private cars: Kart[] = []
   private order: number[] = []
@@ -180,6 +181,12 @@ export class Race {
         this.notify('Météo', skies[weather], 6)
         return
       }
+      case 'volume':
+        this.sound = { ...this.sound, [input.channel]: input.value }
+        return
+      case 'mute':
+        this.sound = { ...this.sound, muted: input.enabled }
+        return
       case 'labels':
       case 'view':
       case 'shake':
@@ -492,6 +499,7 @@ export class Race {
       ]),
       order: [...this.order],
       course: this.course,
+      sound: this.sound,
       camera: this.director.state(this.stage, this.drivers, this.order[0]),
       focus: this.focusUntil > this.elapsed ? this.focusId : null,
       ...this.items.snapshot(this.elapsed),
