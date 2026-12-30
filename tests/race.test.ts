@@ -27,7 +27,7 @@ for (const count of densities) {
       const { order, motion } = next
       assert.equal(motion.length, count)
       assert.equal(new Set(order).size, count)
-      if (next.boxes.includes(false)) pickedUp = true
+      if (next.boxes.some((ready, i) => !ready && s.boxes[i])) pickedUp = true
       for (let j = 0; j < count; j++) {
         assert.ok(motion[j][0] >= s.motion[j][0])
         assert.ok(Math.abs(motion[j][1]) <= world.laneLimit)

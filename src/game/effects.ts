@@ -1,7 +1,7 @@
 import type Phaser from 'phaser'
 import { adverts, sceneryScale } from './city'
 import { trackFor, type Layout } from '../../shared/courses'
-import { boxes } from '../../shared/protocol'
+import { boxes, itemColors } from '../../shared/items'
 
 type Layer = Phaser.GameObjects.Graphics
 type Spark = {
@@ -69,7 +69,7 @@ export class Effects {
       const p = locate(i / 16 + ((t * 0.04) % 1), i % 2 ? 76 : -76)
       this.floor.fillStyle(0xd7ffff, 0.83).fillCircle(p.x, p.y, 1.85)
     }
-    // A short gold burst marks the exact moment each box is consumed.
+    // A short burst marks the exact moment each box is consumed.
     ready.forEach((value, i) => {
       if (value || !this.previous[i]) return
       const o = locate(boxes[i][0], boxes[i][1])
@@ -81,7 +81,7 @@ export class Effects {
           y: o.y,
           vx: Math.cos(a) * speed,
           vy: Math.sin(a) * speed,
-          color: j % 2 ? 0xffde39 : 0xfffaca,
+          color: j % 2 ? parseInt(itemColors[boxes[i][2]].slice(1), 16) : 0xfffaca,
           size: 2.1,
           life: 0.36,
           start: t,

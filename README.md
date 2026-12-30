@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.3.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.4.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.2.0 à la v0.3.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.3.0 à la v0.4.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Choisir un pseudo, puis **Rejoindre**. Le nouveau pilote reprend un kart automatique avec sa position actuelle. **Cam** est déjà inscrit.
@@ -22,7 +22,29 @@ Pour passer de la v0.2.0 à la v0.3.0, arrêter le serveur avec Ctrl+C, récupé
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
 
-## Circuits et météo · v0.3.0
+## Objets, cadeaux et collisions · v0.4.0
+
+Dans **Simuler le chat**, choisir le pilote qui envoie le cadeau. Attendre trois secondes après le feu vert. Sous **Cadeaux simulés**, les boutons indiquent quand un cadeau est disponible. La cible est le pilote en tête au moment du clic. Pour tester une riposte après un échange, inscrire un second pseudo et sélectionner la carapace.
+
+| Cadeau simulé | Effet | Limite |
+| --- | --- | --- |
+| **Échange royal** | Le pilote échange sa position exacte, son tour et sa voie avec le premier. Chaque pilote garde ses objets. La compensation de départ suit la position échangée. | Une fois par pilote et par course, avec 18 s entre deux échanges sur toute la grille |
+| **Carapace bleue** | Elle poursuit sa cible pendant 2,4 s, même si un autre kart passe en tête. Sans bouclier, la cible s’immobilise 1,5 s puis repart. | 10 s entre deux tirs sur toute la grille |
+
+Les deux cadeaux utilisent une commande de régie distincte du chat. Ils se bloquent pendant une autre action spéciale, pendant la pause, pour le pilote en tête et dès que le leader a parcouru 70 % du dernier tour. L’échange attend que les deux pilotes soient au sol. Une demande refusée ne consomme aucun bonus. Les essais sont gratuits et aucun prix, compte TikTok ou paiement n’est configuré.
+
+En mode **Auto**, la caméra cadre l’échange, l’arrivée de la carapace et certains sauts. La mini-carte indique la position de l’autre kart ou du projectile. Les modes manuels conservent leur cadrage. Chaque objet utilise le temps de course partagé par la régie et la diffusion.
+
+| Objet sur la piste | Effet au passage |
+| --- | --- |
+| **Turbo jaune** | Accélération de 1,8 s |
+| **Caisse piège rouge** | Saut de 0,96 s, ralentissement et rebond à l’atterrissage |
+| **Bouclier vert** | Absorbe la prochaine caisse piège ou carapace pendant 5 s |
+| **Aimant violet** | Attire les turbos des voies voisines pendant 6 s. Les pièges restent à leur place. |
+
+Au départ, les pièges apparaissent après 2 s et les turbos après 2,5 s. Une fois consommés, les objets reviennent après 2,5 s et les pièges après 4,5 s. Un kart en vol garde sa trajectoire et ne ramasse aucun objet. Quand un dépassement est impossible et que l’écart de vitesse est important, le kart qui arrive derrière ralentit et donne une petite impulsion à celui de devant. Un court répit évite les contacts en chaîne. Les collisions sont simulées dans les voies, sans sortie de piste.
+
+## Circuits et météo
 
 Dans la régie, **Circuit** et **Météo** sont sur **Aléatoire** au démarrage. Au début de chaque manche, le serveur tire un tracé et une météo différents de la manche précédente. Les deux réglages sont indépendants. Chacun peut rester fixe pendant plusieurs courses.
 
@@ -59,8 +81,8 @@ Les karts ont trois carrosseries, des phares et des traînées colorées. Les ef
 
 ## Règles du prototype
 
-- Quatre circuits, 30, 100 ou 200 karts et 16 points de turbo par tracé. Les bots complètent la grille. Les positions de départ sont tirées au sort.
-- Les pilotes anticipent les karts plus lents, vérifient les distances devant et derrière, puis réservent les deux voies pendant un dépassement. La distance de sécurité tient compte du rayon des virages. Les dépassements sont simplifiés, sans moteur de collision physique.
+- Quatre circuits, 30, 100 ou 200 karts et 28 objets par tracé, dont 16 turbos. Les bots complètent la grille. Les positions de départ sont tirées au sort.
+- Les pilotes anticipent les karts plus lents, vérifient les distances devant et derrière, puis réservent les deux voies pendant un dépassement. La distance de sécurité tient compte du rayon des virages.
 - La course se termine quand le premier pilote boucle trois tours. Le podium reprend les trois premiers du classement à cet instant. La prochaine grille apparaît sept secondes après le podium.
 - Un changement d’effectif relance la manche. Si la grille rétrécit, les premiers inscrits conservent leur place dans la limite de sa capacité.
 - L’état vit en mémoire dans le processus Node. La simulation se fige lorsqu’il n’y a plus de client connecté. Fermer puis relancer le serveur efface les inscriptions.
@@ -77,7 +99,7 @@ Choisir le pseudo qui émet la commande, puis utiliser le champ de chat ou les b
 | `!rose` | Simuler un cadeau et activer le turbo pendant 5 secondes |
 | `!eclair` | Ralentir les autres karts pendant 2,5 secondes |
 
-Le simulateur permet de rejouer les effets librement pour les tester. Les turbos ne s’additionnent pas. Aucune plateforme externe ne reçoit les pseudos.
+Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L’éclair est disponible toutes les 12 s pour l’ensemble de la course. Les durées de turbo ne s’additionnent pas. Aucune plateforme externe ne reçoit les pseudos.
 
 ## Développement
 
@@ -85,6 +107,8 @@ Le simulateur permet de rejouer les effets librement pour les tester. Les turbos
 - `src/game/` contient la scène Phaser, les décors et les sprites dessinés en code.
 - `shared/courses.ts` décrit les tracés, la météo et la grille. Le serveur, les karts, le fond de piste et la mini-carte utilisent les mêmes coordonnées.
 - `server/director.ts` choisit les temps forts pour tous les écrans. `src/game/camera.ts` calcule le cadrage et les transitions.
+- `shared/items.ts` définit les emplacements et les durées. `server/items.ts` résout les contacts, les ramassages et les cadeaux.
+- `src/game/itemArt.ts` et `src/game/itemFX.ts` dessinent les objets et animent les effets à partir des états du serveur.
 - `server/race.ts` gère les manches, les trajectoires et le classement à 30 pas par seconde.
 - `server/live.ts` transmet 15 états par seconde via Socket.IO. Le client interpole les positions.
 - `shared/protocol.ts` définit les événements et les contrôles acceptés.

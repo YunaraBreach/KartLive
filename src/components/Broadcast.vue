@@ -5,6 +5,7 @@ import WeatherLayer from './WeatherLayer.vue'
 import { colors, laps } from '../../shared/protocol'
 import { snapshot as race, drivers, timer, connected } from '../session'
 import Track from './Track.vue'
+import ItemBanner from './ItemBanner.vue'
 import ShotOverlay from './ShotOverlay.vue'
 
 const top = computed(
@@ -63,7 +64,10 @@ const lap = computed(() => {
       <div class="playfield">
         <Track />
         <WeatherLayer v-if="race" />
-        <ShotOverlay v-if="connected && race?.stage === 'race' && !race.paused" />
+        <template v-if="connected && race?.stage === 'race' && !race.paused">
+          <ShotOverlay />
+          <ItemBanner />
+        </template>
         <div v-if="!connected" class="cover">Connexion…</div>
         <div v-else-if="race?.paused" class="cover">Pause</div>
         <div v-else-if="race?.stage === 'grid'" class="cover starting">

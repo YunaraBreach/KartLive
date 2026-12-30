@@ -1,3 +1,4 @@
+import { timing, type Gift } from '../shared/items.ts'
 import { laps } from '../shared/protocol.ts'
 import type {
   CameraAction,
@@ -21,6 +22,7 @@ export class Director {
   private ranks: number[] = []
   private lastSample = 0
   private nextCut = 5
+  private nextJump = 10
   private lastView: Shot['view'] = 'chase'
   private lastId = -1
   private finalStraight = false
@@ -30,6 +32,7 @@ export class Director {
     this.ranks = []
     this.lastSample = 0
     this.nextCut = 5
+    this.nextJump = 10
     this.lastView = 'chase'
     this.lastId = -1
     this.finalStraight = false
@@ -57,16 +60,55 @@ export class Director {
     this.nextCut = t + 3
   }
 
-  private take(t: number, id: number, view: Shot['view'], kind: Shot['kind'], gain = 0) {
-    const duration = kind === 'turbo' ? 3.8 : 4.8
+  private take(
+    t: number,
+    id: number,
+    view: Shot['view'],
+    kind: Shot['kind'],
+    gain = 0,
+    duration = kind === 'turbo' ? 3.8 : 4.8,
+  ) {
     this.shot = { id, view, kind, gain, since: t, until: t + duration }
     this.lastView = view
     this.lastId = id
     this.nextCut = t + duration + 4
   }
 
+  onGift(t: number, id: number, kind: Gift) {
+    if (this.mode !== 'auto') return
+    this.take(
+      t,
+      id,
+      'drone',
+      kind,
+      0,
+      kind === 'swap' ? timing.portal + 0.65 : timing.flight + timing.freeze + 0.55,
+    )
+  }
+
+  onJump(t: number, id: number) {
+    if (
+      this.mode !== 'auto' ||
+      this.shot ||
+      t < this.nextCut - 1.6 ||
+      t < this.nextJump ||
+      this.finalStraight
+    )
+      return false
+    this.take(t, id, 'drone', 'jump', 0, 2.4)
+    this.nextJump = t + 16
+    return true
+  }
+
   onCommand(t: number, id: number, command: Command) {
     if (this.mode !== 'auto') return
+    // Keep an incoming gift in frame through impact, even on a busy chat.
+    if (
+      this.shot &&
+      (this.shot.kind === 'shell' || this.shot.kind === 'swap') &&
+      t < (this.shot.until ?? 0)
+    )
+      return
     if (command === '!boost' || command === '!rose') this.take(t, id, 'chase', 'turbo')
     else this.take(t, id, 'drone', command === '!eclair' ? 'lightning' : 'spot')
   }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import GiftControls from './GiftControls.vue'
 import CameraControls from './CameraControls.vue'
 import { version } from '../../package.json'
 import { courseNames, skies, type Conditions } from '../../shared/courses'
@@ -15,6 +16,23 @@ const id = computed(() =>
 const joined = computed(() => drivers.value.filter((d) => !d.bot))
 const active = computed(() => race.value?.stage !== 'podium')
 const position = computed(() => (race.value?.order.indexOf(id.value) ?? -1) + 1)
+const status = computed(() => {
+  const s = race.value
+  if (!s) return ''
+  const a = s.items.active[id.value]
+  const labels = {
+    freeze: 'Immobilisé',
+    jump: 'En vol',
+    block: 'Parade',
+    shield: 'Bouclier',
+    magnet: 'Aimant',
+    bump: 'Contact',
+  }
+  if (a)
+    for (const kind of Object.keys(labels) as Array<keyof typeof labels>)
+      if ((a[kind] ?? 0) > s.elapsed) return labels[kind]
+  return ['', 'Turbo', 'Ralenti'][s.motion[id.value]?.[2] ?? 0]
+})
 const stage = computed(() => {
   if (!connected.value || !race.value) return 'Reconnexion…'
   if (race.value.paused) return 'En pause'
@@ -126,7 +144,7 @@ function submit() {
           <div class="name" :style="{ color: colors[drivers[id].color] }">
             <span class="marker"></span>{{ drivers[id].name }}
           </div>
-          <span class="fx">{{ ['', 'Turbo', 'Ralenti'][race.motion[id]?.[2] ?? 0] }}</span>
+          <span class="fx">{{ status }}</span>
           <strong
             >{{ position }} <small>/ {{ drivers.length }}</small></strong
           >
@@ -152,6 +170,7 @@ function submit() {
             Éclair
           </button>
         </div>
+        <GiftControls :id="id" :name="alias" />
         <form class="row chatline" @submit.prevent="submit">
           <input
             v-model="message"

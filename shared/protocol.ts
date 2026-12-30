@@ -1,3 +1,4 @@
+import { gifts, type Gift, type ItemState } from './items.ts'
 import { layouts, weatherTypes } from './courses.ts'
 import type { Conditions } from './courses.ts'
 export const densities = [30, 100, 200] as const
@@ -18,7 +19,7 @@ export type CameraAction =
 export type Shot = {
   id: number
   view: 'drone' | 'chase'
-  kind: 'manual' | 'lead' | 'climb' | 'turbo' | 'finish' | 'spot' | 'lightning' | 'duel'
+  kind: 'manual' | 'lead' | 'climb' | 'turbo' | 'finish' | 'spot' | 'lightning' | 'duel' | 'jump' | Gift
   gain: number
   since: number
   until: number | null
@@ -37,6 +38,7 @@ export type Control =
   | { type: 'weather'; value: Conditions['forecast'] }
   | { type: 'density'; count: Density }
   | { type: 'restart' | 'pause' | 'resume' }
+  | { type: 'gift'; name: string; gift: Gift }
   | { type: 'chat'; name: string; command: Command }
 
 export type Driver = { name: string; bot: boolean; color: number }
@@ -56,6 +58,7 @@ export interface Snapshot {
   camera: CameraState
   focus: number | null
   boxes: boolean[]
+  items: ItemState
   lightning: boolean
   activity: Activity[]
 }
@@ -68,26 +71,6 @@ export interface ServerEvents {
 export interface ClientEvents {
   control: (action: Control, reply: (error?: string) => void) => void
 }
-
-// Progress is measured in laps from the start line, offsets in track pixels.
-export const boxes = [
-  [0.045, 21],
-  [0.118, -31],
-  [0.178, 11],
-  [0.226, 48],
-  [0.299, -12],
-  [0.358, 30],
-  [0.414, -48],
-  [0.48, 0],
-  [0.546, -23],
-  [0.594, 11],
-  [0.665, 41],
-  [0.718, -32],
-  [0.773, 21],
-  [0.821, -11],
-  [0.893, 32],
-  [0.947, -43],
-] as const
 
 export const colors = [
   '#52fff6',
@@ -124,13 +107,15 @@ export function validControl(value: unknown): value is Control {
     case 'resume':
     case 'restart':
       return true
+    case 'gift':
     case 'chat':
       return (
         'name' in value &&
         typeof value.name === 'string' &&
         /^[\p{L}\p{N}_.-]{1,14}$/u.test(value.name) &&
-        'command' in value &&
-        actions.some((cmd) => cmd === value.command)
+        (value.type === 'gift'
+          ? 'gift' in value && gifts.some((g) => g === value.gift)
+          : 'command' in value && actions.some((cmd) => cmd === value.command))
       )
     default:
       return false

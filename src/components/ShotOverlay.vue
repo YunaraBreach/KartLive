@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { colors } from '../../shared/protocol'
 import { trackFor, world } from '../../shared/courses'
+import { shellPoint } from '../game/itemFX'
 import { packId } from '../game/camera'
 import { drivers, snapshot } from '../session'
 
@@ -9,6 +10,9 @@ const shot = computed(() => snapshot.value?.camera.shot)
 const driver = computed(() => drivers.value[shot.value?.id ?? -1])
 const position = computed(() => (snapshot.value?.order.indexOf(shot.value?.id ?? -1) ?? -1) + 1)
 const labels = {
+  shell: 'Carapace bleue',
+  swap: 'Échange royal',
+  jump: 'Caisse piège',
   lead: 'En tête',
   turbo: 'Turbo',
   finish: 'Sprint final',
@@ -29,6 +33,14 @@ const dots = computed(() => {
   const state = snapshot.value
   if (!state || (!shot.value && state.camera.mode !== 'auto')) return []
   return state.motion.map(([p], i) => ({ ...track.value.locate(p, 0), id: i }))
+})
+const secondary = computed(() => {
+  const s = snapshot.value
+  if (!s) return
+  const { swap, shell } = s.items
+  if (swap) return dots.value[swap.target]
+  if (shell?.outcome === 'flying')
+    return shellPoint(shell, s.elapsed, s.motion[shell.target][0], 0, track.value)
 })
 const dot = computed(() => dots.value[shot.value?.id ?? packId(snapshot.value?.order ?? [])])
 </script>
@@ -60,6 +72,15 @@ const dot = computed(() => dots.value[shot.value?.id ?? packId(snapshot.value?.o
       <path :d="track.path" stroke="#a49bcb" stroke-width="22" fill="none" />
       <path d="M30 505h116" stroke="white" stroke-width="26" />
       <circle v-for="p in dots" :key="p.id" :cx="p.x" :cy="p.y" r="18" fill="#c7bfed" />
+      <circle
+        v-if="secondary"
+        :cx="secondary.x"
+        :cy="secondary.y"
+        r="55"
+        :fill="snapshot?.items.swap ? '#ff88bc' : '#379cff'"
+        stroke="white"
+        stroke-width="14"
+      />
       <circle :cx="dot.x" :cy="dot.y" r="75" stroke="#141329" stroke-width="24" fill="var(--car)" />
       <circle :cx="dot.x" :cy="dot.y" r="27" fill="#15112c" />
     </svg>

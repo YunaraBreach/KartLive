@@ -24,6 +24,7 @@ export class CameraRig {
   private travel = 0
   private driver: number | null = null
   private pose = base
+  private lastCut = -1
 
   reset() {
     this.center = { x: base.x, y: base.y }
@@ -32,6 +33,7 @@ export class CameraRig {
     this.travel = 0
     this.driver = null
     this.pose = base
+    this.lastCut = -1
     return base
   }
 
@@ -46,6 +48,21 @@ export class CameraRig {
     const shot = state.shot
     const chasing = shot?.view === 'chase'
     const target = shot?.id ?? -1
+    // A short jump or teleport would finish before a cross-track pan.
+    // Cut to the new location and then ease in the final zoom.
+    if (
+      subject &&
+      shot &&
+      (shot.kind === 'swap' || shot.kind === 'jump') &&
+      this.lastCut !== shot.since
+    ) {
+      this.lastCut = shot.since
+      this.center = { x: subject.x, y: subject.y }
+      this.driver = target
+      this.angle = 0
+      this.travel = 1
+      this.zoom = 1.28 / fullZoom
+    }
     const switching = this.driver !== null && this.driver !== target
     if (
       switching &&
