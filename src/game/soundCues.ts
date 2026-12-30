@@ -31,10 +31,14 @@ function changes(before: Snapshot, s: Snapshot) {
         (shot?.kind === 'turbo' && shot.id === id && shot.since !== before.camera.shot?.since))
     )
       events.push({ kind: 'boost', id })
+    const power = current.powers[id]
+    if (power && power.at !== old.powers[id]?.at)
+      events.push({ kind: power.kind === 'giant' ? 'boost' : 'sparkle', id })
     const effects = current.active[id],
       last = old.active[id]
     if (!effects) continue
     for (const key of [
+      'crush',
       'spin',
       'freeze',
       'jump',
@@ -52,7 +56,7 @@ function changes(before: Snapshot, s: Snapshot) {
           ? 'blast'
           : key === 'jump'
             ? 'spring'
-            : key === 'bump'
+            : key === 'bump' || key === 'crush'
               ? 'bump'
               : 'sparkle'
       events.push({ kind, id })

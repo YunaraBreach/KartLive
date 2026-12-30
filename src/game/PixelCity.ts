@@ -1,11 +1,13 @@
 import Phaser from 'phaser'
-import { bonuses, boxes, timing } from '../../shared/items'
+import { bonuses, boxes, timing, powerAt, giantScale } from '../../shared/items'
 import { colors, snapshotInterval } from '../../shared/protocol'
 import type { Snapshot } from '../../shared/protocol'
 import { soundFrame } from '../audio'
 import { drivers, snapshot } from '../session'
 import { itemArt } from './itemArt'
 import { kartFX, projectile, shotFX } from './itemFX'
+import { sedan } from './champion'
+import { specialFX, crushFX, spectrum, hueFrame } from './powerFX'
 import { crate, kart, trail } from './art'
 import { city, bleed } from './city'
 import { CameraRig, packId } from './camera'
@@ -56,6 +58,12 @@ class PixelCity extends Phaser.Scene {
       for (let model = 0; model < 3; model++)
         this.textures.addCanvas('kart' + i + '-' + model, kart(color, model))
       this.textures.addCanvas('trail' + i, trail(color))
+    })
+    this.textures.addCanvas('champion', sedan())
+    spectrum.forEach((paint, frame) => {
+      for (let model = 0; model < 3; model++)
+        this.textures.addCanvas('star' + frame + '-' + model, kart(paint, model))
+      this.textures.addCanvas('prize' + frame, sedan(paint))
     })
     this.background = this.add
       .image(-bleed * scale, -bleed * scale, '__WHITE')
@@ -244,11 +252,16 @@ class PixelCity extends Phaser.Scene {
       }
       const o = motion(i)
       const state = data.items.active[i]
+      const power = powerAt(data.items, i, t)
+      const champion = data.champion === i
+      const giant = power?.kind === 'giant' ? giantScale(t - power.at) : 1
+      const star = power?.kind === 'star' ? hueFrame(t - power.at) : null
+      const crushed = crushFX(this.air, o, t, state?.crush ?? 0)
       const frozen = (state?.freeze ?? 0) > t
       const lift = kartFX(this.floor, this.air, data.items, i, t, o, pose.rotation)
-      const invisible = (state?.invisible ?? 0) > t
+      const invisible = !power && (state?.invisible ?? 0) > t
       const spin = Math.min(1, Math.max(0, ((state?.spin ?? 0) - t) / timing.spin))
-      const fx = frozen || lift || invisible || spin ? 0 : data.motion[i][2]
+      const fx = frozen || lift || invisible || spin || crushed ? 0 : data.motion[i][2]
       const driver = drivers.value[i]
       const focus = i === (shot?.id ?? data.focus)
       const x = (lift?.x ?? o.x) * scale,
@@ -256,9 +269,15 @@ class PixelCity extends Phaser.Scene {
       const heading = locate(o.progress + 0.009, 0).angle - o.angle
       const bend = data.stage === 'race' ? Math.sin(heading) : 0
       const angle = o.angle + bend * 0.55 + (lift?.tilt ?? 0) - spin * spin * Math.PI * 2
-      const kartSize = size * scale * 0.41 * (lift?.scale ?? 1)
+      const kartSize = size * scale * 0.41 * (lift?.scale ?? 1) * giant
+      if ((power || champion) && data.stage === 'race' && !invisible && !frozen && !lift)
+        specialFX(this.floor, this.air, track, o, t, power, champion, size * giant)
       const squash = lift?.squash ?? 0
-      const variant = 'kart' + driver.color + '-' + (i % 3)
+      const variant = champion
+        ? star === null
+          ? 'champion'
+          : 'prize' + star
+        : (star === null ? 'kart' + driver.color : 'star' + star) + '-' + (i % 3)
       if (car.texture.key !== variant) {
         car.setTexture(variant)
         tail.setTexture('trail' + driver.color)
@@ -267,19 +286,33 @@ class PixelCity extends Phaser.Scene {
         .setVisible(true)
         .setPosition(x, y)
         .setRotation(angle)
-        .setScale(kartSize * (1 + 0.23 * squash), kartSize * (1 - 0.32 * squash))
+        .setScale(
+          kartSize * (1 + 0.23 * squash - 0.56 * crushed),
+          kartSize * (1 - 0.32 * squash + 0.18 * crushed),
+        )
         .setAlpha(invisible ? 0.2 + 0.07 * Math.sin(t * 11) : fx === 2 ? 0.78 : 1)
-      const depth = lift ? 4.25 : focus ? 4 : 3
+      const depth = lift ? 4.4 : power ? 4.3 : focus ? 4 : champion ? 3.5 : 3
       if (car.depth !== depth) car.setDepth(depth)
-      tail.setVisible(fx === 1)
-      if (fx === 1)
+      tail.setVisible(fx === 1 && !power)
+      if (fx === 1 && !power)
         tail
           .setPosition(x - Math.cos(angle) * size * scale * 7, y - Math.sin(angle) * size * scale * 7)
           .setRotation(angle)
           .setScale(scale * size * (0.6 + 0.1 * Math.sin(t * 34 + i)), scale * size * 0.8)
       if (!lift && !frozen && !invisible)
-        this.effects.exhaust(t, i, o.x, o.y, angle, size, fx, palette[driver.color], focus, bend)
-      if (focus) this.mark(i, x, y, t, pose.zoom, !!shot)
+        this.effects.exhaust(
+          t,
+          i,
+          o.x,
+          o.y,
+          angle,
+          size * giant,
+          fx,
+          palette[driver.color],
+          focus,
+          bend,
+        )
+      if (focus && !power && !champion) this.mark(i, x, y, t, pose.zoom, !!shot)
     })
     this.effects.end(t)
     soundFrame(data, pose, (id) => ({ x: this.sprites[id].x / scale, y: this.sprites[id].y / scale }))

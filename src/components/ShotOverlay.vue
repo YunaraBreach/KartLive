@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { colors } from '../../shared/protocol'
 import { trackFor, world } from '../../shared/courses'
-import { bonusNames } from '../../shared/items'
+import { bonusNames, giftNames } from '../../shared/items'
 import { shellPoint } from '../game/itemFX'
 import { packId } from '../game/camera'
 import { drivers, snapshot } from '../session'
@@ -12,8 +12,8 @@ const driver = computed(() => drivers.value[shot.value?.id ?? -1])
 const position = computed(() => (snapshot.value?.order.indexOf(shot.value?.id ?? -1) ?? -1) + 1)
 const labels = {
   ...bonusNames,
-  shell: 'Carapace bleue',
-  swap: 'Échange royal',
+  ...giftNames,
+  champion: 'Champion en titre',
   jump: 'Caisse piège',
   lead: 'En tête',
   turbo: 'Turbo',
@@ -56,7 +56,9 @@ const dot = computed(() => dots.value[shot.value?.id ?? packId(snapshot.value?.o
     v-if="dot"
     class="shot"
     :data-view="shot?.view ?? 'pack'"
-    :style="{ '--car': colors[driver?.color ?? 0] }"
+    :style="{
+      '--car': shot && shot.id === snapshot?.champion ? '#ffda67' : colors[driver?.color ?? 0],
+    }"
   >
     <div v-if="shot && driver" class="strap">
       <div class="scene-title">

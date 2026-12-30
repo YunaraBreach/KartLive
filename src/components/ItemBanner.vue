@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { bonusNames, itemColors, timing } from '../../shared/items'
+import { bonusNames, itemColors, timing, powerAt, giftNames } from '../../shared/items'
 import { iconUrl } from '../game/itemArt'
 import { drivers, snapshot } from '../session'
 
@@ -24,10 +24,17 @@ const banner = computed(() => {
   if (shell) {
     const flight = shell.outcome === 'flying'
     const blocked = shell.outcome === 'blocked'
+    const protection = blocked && powerAt(s.items, shell.target, shell.at + timing.flight)
     const left = Math.max(0, shell.at + timing.flight + (flight ? 0 : timing.freeze) - t)
     return {
-      icon: blocked ? ('shield' as const) : ('shell' as const),
-      title: flight ? 'Carapace en approche' : blocked ? 'Bouclier activé' : 'Kart immobilisé',
+      icon: protection ? protection.kind : blocked ? ('shield' as const) : ('shell' as const),
+      title: flight
+        ? 'Carapace en approche'
+        : protection
+          ? 'Carapace bloquée'
+          : blocked
+            ? 'Bouclier activé'
+            : 'Kart immobilisé',
       text: flight ? name(shell.source) + ' vise ' + name(shell.target) : name(shell.target),
       value: blocked ? 'Paré !' : left.toFixed(1).replace('.', ',') + ' s',
       fraction: left / (flight ? timing.flight : timing.freeze),
@@ -35,6 +42,32 @@ const banner = computed(() => {
   }
   const id = s.camera.shot?.id ?? s.focus
   if (id == null) return
+  const power = powerAt(s.items, id, t)
+  if (power) {
+    const duration = timing[power.kind],
+      left = power.at + duration - t
+    const hits = power.hits.length
+    const detail =
+      power.kind === 'star'
+        ? 'Invincible'
+        : '+50 %' + (hits ? ' · ' + hits + (hits > 1 ? ' écrasés' : ' écrasé') : '')
+    return {
+      icon: power.kind,
+      title: giftNames[power.kind] + ' · ' + detail,
+      text: name(id),
+      value: left.toFixed(1).replace('.', ',') + ' s',
+      fraction: left / duration,
+    }
+  }
+  const crush = (active[id]?.crush ?? 0) - t
+  if (crush > 0)
+    return {
+      icon: 'giant' as const,
+      title: 'Écrasé · −50 %',
+      text: name(id),
+      value: crush.toFixed(1).replace('.', ',') + ' s',
+      fraction: crush / timing.crush,
+    }
   const view = s.camera.shot
   const dodge = active[id]?.dodge
   if (dodge && dodge > t)
@@ -54,7 +87,7 @@ const banner = computed(() => {
     const missile = shot.kind === 'missile'
     const title =
       shot.end?.reason === 'evaded'
-        ? 'Cible invisible'
+        ? 'Missile esquivé'
         : shot.end?.reason === 'wall'
           ? 'Impact sur le mur'
           : bonusNames[shot.kind]

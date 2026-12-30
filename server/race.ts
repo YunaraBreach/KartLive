@@ -12,7 +12,7 @@ import {
 import type { Conditions } from '../shared/courses.ts'
 import { Director } from './director.ts'
 import { RaceItems, type Kart } from './items.ts'
-import { bonusNames, timing, type Bonus } from '../shared/items.ts'
+import { bonusNames, giftNames, isPower, timing, type Bonus } from '../shared/items.ts'
 import { initialMix, laps, tick, validControl } from '../shared/protocol.ts'
 import type { Activity, Density, Driver, Snapshot, Stage } from '../shared/protocol.ts'
 
@@ -76,6 +76,7 @@ export class Race {
   private forecast: Conditions['forecast'] = 'auto'
   private track!: ReturnType<typeof trackFor>
   private round = 0
+  private champion: number | null = null
   private elapsed = 0
   private stage: Stage = 'grid'
   private remaining = 0
@@ -103,7 +104,16 @@ export class Race {
   }
 
   private start(count: number) {
+    // A restart in the middle of a race is not a win. Changes on the
+    // starting grid may reorder the roster before the next green light.
+    const winner =
+      this.stage === 'podium'
+        ? this.drivers[this.order[0]]
+        : this.stage === 'grid' && this.champion !== null
+          ? this.drivers[this.champion]
+          : undefined
     const racers = this.drivers.filter((d) => !d.bot).slice(0, count)
+    if (winner && !winner.bot && !racers.includes(winner)) racers[count - 1] = winner
     if (!racers.length) racers.push({ name: 'Cam', bot: false, color: 0 })
     // Keep joined names unique even when they match a generated nickname.
     const taken = new Set(racers.map((d) => d.name.toLowerCase()))
@@ -111,6 +121,12 @@ export class Race {
       const next = bot(i)
       if (!taken.has(next.name.toLowerCase())) racers.push(next)
     }
+    if (winner?.bot && !racers.some((d) => d.name === winner.name) && racers.at(-1)?.bot)
+      racers[count - 1] = winner
+    const defending = winner
+      ? racers.findIndex((d) => d.name === winner.name && d.bot === winner.bot)
+      : -1
+    this.champion = defending < 0 ? null : defending
     const layout =
       this.preset === 'auto' ? different(layouts, this.course?.layout, this.random) : this.preset
     const weather =
@@ -126,7 +142,7 @@ export class Race {
     this.elapsed = 0
     this.remaining = 3
     this.paused = false
-    this.focusId = 0
+    this.focusId = this.champion ?? 0
     this.focusUntil = 5
     this.lightningUntil = 0
     this.items = new RaceItems(this.track, count)
@@ -210,9 +226,11 @@ export class Race {
     if (this.stage === 'podium') return 'La prochaine course va commencer.'
     let id = this.drivers.findIndex((d) => d.name.toLowerCase() === name.toLowerCase())
     if (input.type === 'chat' && input.command === '!play') {
+      if (id < 0) id = this.drivers.findIndex((d, i) => d.bot && i !== this.champion)
       if (id < 0) id = this.drivers.findIndex((d) => d.bot)
       if (id < 0) return 'Grille complète.'
       if (this.drivers[id].bot) {
+        if (id === this.champion) this.champion = null
         this.drivers = this.drivers.slice()
         this.drivers[id] = { ...this.drivers[id], name, bot: false }
         this.director.checkTarget(this.drivers)
@@ -234,6 +252,17 @@ export class Race {
       const leader = this.order[0]
       const error = this.items.cast(input.gift, id, t, this.order, this.cars)
       if (error) return error
+      if (isPower(input.gift)) {
+        this.focusId = id
+        this.focusUntil = t + timing[input.gift]
+        this.director.onGift(t, id, input.gift)
+        this.notify(
+          driver.name,
+          giftNames[input.gift] + (input.gift === 'giant' ? ' • +50 %' : ' • Invincible'),
+          driver.color,
+        )
+        return
+      }
       const swap = input.gift === 'swap'
       this.focusId = swap ? id : leader
       this.focusUntil = t + 4
@@ -279,7 +308,7 @@ export class Race {
       case '!eclair':
         this.items.lightningReady = t + timing.lightningDelay
         for (const other of this.cars) {
-          if (other !== car) other.slowUntil = this.elapsed + 2.5
+          if (other !== car && !this.items.power(other.id, t)) other.slowUntil = this.elapsed + 2.5
         }
         this.lightningUntil = this.elapsed + 0.45
         message = 'Éclair • Peloton ralenti'
@@ -313,11 +342,14 @@ export class Race {
   }
 
   private advanceCars() {
-    const before = this.items.positions(this.cars)
+    const before = this.items.positions(this.cars, this.elapsed)
     const grip = weatherGrip[this.course.weather]
     const len = this.track.length
     const lanes: Kart[][] = Array.from({ length: this.grid.lanes }, () => [])
     for (const car of this.cars) {
+      // Protected karts pass through traffic. Giant-to-kart contact is
+      // resolved separately after everybody has moved for this tick.
+      if (this.items.power(car.id, this.elapsed)) continue
       lanes[car.lane].push(car)
       // Reserve both lanes while the body still crosses the painted line.
       if (Math.abs(this.laneOffset(car.lane) - car.offset) < 1.8) car.previousLane = car.lane
@@ -331,6 +363,7 @@ export class Race {
     const allowance = ramp * 0.91
     for (const id of this.order) {
       const car = this.cars[id]
+      const power = this.items.power(id, this.elapsed)
       const old = car.progress
       if (this.items.has(id, 'freeze', this.elapsed)) continue
       const jumping = this.items.has(id, 'jump', this.elapsed)
@@ -348,9 +381,10 @@ export class Race {
         startPace *
         (1 - wetTurn) *
         (spinning ? 0.3 : jumping ? 0.65 : fast ? 1.8 : 1) *
-        (slow ? 0.45 : 1)
+        (slow ? 0.45 : 1) *
+        (this.items.has(id, 'crush', this.elapsed) ? 0.5 : 1)
       car.speed += (target - car.speed) * 0.14
-      let step = car.speed * tick
+      let step = car.speed * tick * (power?.kind === 'giant' ? 1.5 : 1)
       // Convert physical clearance to progress, compensating for the
       // shorter inside line on hairpins. Cars anticipate slower traffic.
       const clearance = this.grid.clearance
@@ -359,17 +393,19 @@ export class Race {
       let blocker: Kart | undefined
       let front = 1,
         closing = 0
-      for (const other of lanes[car.lane]) {
-        if (other === car) continue
-        const ahead = distanceAhead(old, other.progress)
-        if (ahead < front) {
-          front = ahead
-          blocker = other
-          closing = Math.max(0, car.speed - other.speed)
+      if (!power)
+        for (const other of lanes[car.lane]) {
+          if (other === car) continue
+          const ahead = distanceAhead(old, other.progress)
+          if (ahead < front) {
+            front = ahead
+            blocker = other
+            closing = Math.max(0, car.speed - other.speed)
+          }
         }
-      }
       const lookAhead = gap * 1.7 + closing * 0.78
       if (
+        !power &&
         !jumping &&
         !spinning &&
         front < lookAhead &&
@@ -405,7 +441,7 @@ export class Race {
           blocker = undefined
         }
       }
-      if (car.previousLane !== car.lane) {
+      if (!power && car.previousLane !== car.lane) {
         for (const other of lanes[car.previousLane]) {
           if (other === car) continue
           front = Math.min(front, distanceAhead(old, other.progress))
@@ -426,7 +462,9 @@ export class Race {
         this.notify(this.drivers[id].name, label[item], this.drivers[id].color)
       }
     }
-    const hits = this.items.moveShots(this.elapsed, this.cars, before)
+    const after = before.length ? this.items.positions(this.cars, this.elapsed) : []
+    this.items.crush(this.elapsed, this.cars, before, after)
+    const hits = this.items.moveShots(this.elapsed, this.cars, before, after)
     const tracked = hits.length
       ? this.director.state(this.stage, this.drivers, this.order[0]).shot?.id
       : null
@@ -454,6 +492,10 @@ export class Race {
         this.stage = 'race'
         this.remaining = 0
         this.notify('Départ', 'Trois tours • Plein gaz !', 4)
+        if (this.champion !== null) {
+          this.director.onChampion(this.champion)
+          this.notify(this.drivers[this.champion].name, 'Berline du champion', 2)
+        }
       }
       return
     }
@@ -463,7 +505,7 @@ export class Race {
     if (impact)
       this.notify(
         this.drivers[impact.id].name,
-        impact.blocked ? 'Bouclier • Attaque bloquée' : 'Carapace • Arrêt 1,5 s',
+        impact.blocked ? 'Carapace bloquée' : 'Carapace • Arrêt 1,5 s',
         6,
       )
     this.advanceCars()
@@ -488,6 +530,7 @@ export class Race {
   snapshot(): Snapshot {
     return {
       round: this.round,
+      champion: this.champion,
       stage: this.stage,
       paused: this.paused,
       elapsed: rounded(this.elapsed),

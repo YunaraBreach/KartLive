@@ -7,6 +7,8 @@ import {
   bonuses,
   gifts,
   giftProblem,
+  giftNames,
+  timing,
   itemColors,
 } from '../../shared/items'
 import { laps } from '../../shared/protocol'
@@ -14,8 +16,12 @@ import { iconUrl } from '../game/itemArt'
 import { drivers, send, snapshot } from '../session'
 
 const props = defineProps<{ id: number; name: string }>()
-const names = { swap: 'Échange royal', shell: 'Carapace bleue' }
-const effects = { swap: 'Prendre la 1ʳᵉ place', shell: 'Arrêt du leader · 1,5 s' }
+const effects = {
+  swap: 'Prendre la 1ʳᵉ place',
+  shell: 'Arrêt du leader · 1,5 s',
+  giant: 'Écrase · +50 % · ' + timing.giant + ' s',
+  star: 'Invincible · ' + timing.star + ' s',
+}
 const leader = computed(() => drivers.value[snapshot.value?.order[0] ?? -1]?.name)
 const rules = computed(() => bonusRules(drivers.value.length))
 const help = {
@@ -57,7 +63,7 @@ const options = computed(() => {
       <button
         v-for="{ gift, problem } in options"
         :key="gift"
-        :aria-label="names[gift]"
+        :aria-label="giftNames[gift]"
         :disabled="!!problem"
         :style="{ '--accent': itemColors[gift] }"
         :title="problem || effects[gift]"
@@ -65,11 +71,15 @@ const options = computed(() => {
       >
         <img :src="iconUrl(gift)" alt="" />
         <span
-          >{{ names[gift] }}<small>{{ problem || effects[gift] }}</small></span
+          >{{ giftNames[gift] }}<small>{{ problem || effects[gift] }}</small></span
         >
       </button>
     </div>
-    <p>Un échange par pilote et par course. Les deux cadeaux se bloquent à 70 % du dernier tour.</p>
+    <p>
+      Géant et Étoile protègent de tout sauf de l’échange royal. Une transformation toutes les
+      {{ timing.powerDelay }} s par pilote.
+    </p>
+    <p>Un échange par pilote et par course. Cadeaux bloqués à 70 % du dernier tour.</p>
     <div class="heading trials">
       <span>Bonus de piste</span
       ><small>{{ rules.copies }} de chaque · retour {{ rules.respawn }} s</small>

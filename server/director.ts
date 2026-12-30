@@ -1,4 +1,4 @@
-import { timing, type Bonus, type Projectile, type Gift } from '../shared/items.ts'
+import { gifts, isPower, timing, type Bonus, type Projectile, type Gift } from '../shared/items.ts'
 import { laps } from '../shared/protocol.ts'
 import type {
   CameraAction,
@@ -79,8 +79,16 @@ export class Director {
     this.nextCut = t + duration + 4
   }
 
+  onChampion(id: number) {
+    if (this.mode === 'auto') this.take(0, id, 'chase', 'champion', 0, 4)
+  }
+
   onGift(t: number, id: number, kind: Gift) {
     if (this.mode !== 'auto') return
+    if (isPower(kind)) {
+      this.take(t, id, kind === 'giant' ? 'drone' : 'chase', kind, 0, timing[kind])
+      return
+    }
     this.take(
       t,
       id,
@@ -93,7 +101,7 @@ export class Director {
 
   onBonus(t: number, id: number, kind: Bonus | 'jump', manual = false) {
     if (this.mode !== 'auto') return false
-    if (this.shot && (this.shot.kind === 'swap' || this.shot.kind === 'shell')) return false
+    if (this.showingGift(t)) return false
     if (!manual && (this.shot || t < this.nextCut - 1.6 || t < this.nextPickup || this.finalStraight))
       return false
     this.take(t, id, 'drone', kind, 0, kind === 'bomb' ? 3 : 2.4)
@@ -101,15 +109,14 @@ export class Director {
     return true
   }
 
+  private showingGift(t: number) {
+    const shot = this.shot
+    return shot && t < (shot.until ?? 0) && gifts.some((kind) => kind === shot.kind)
+  }
+
   onCommand(t: number, id: number, command: Command) {
-    if (this.mode !== 'auto') return
-    // Keep an incoming gift in frame through impact, even on a busy chat.
-    if (
-      this.shot &&
-      (this.shot.kind === 'shell' || this.shot.kind === 'swap') &&
-      t < (this.shot.until ?? 0)
-    )
-      return
+    // Keep a gift in frame through impact, even on a busy chat.
+    if (this.mode !== 'auto' || this.showingGift(t)) return
     if (command === '!boost' || command === '!rose') this.take(t, id, 'chase', 'turbo')
     else this.take(t, id, 'drone', command === '!eclair' ? 'lightning' : 'spot')
   }

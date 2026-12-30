@@ -1,6 +1,15 @@
-import { trackFor } from '../shared/courses.ts'
-import { advanceShot } from './projectiles.ts'
-import { bonusProblem, bonusRules, boxes, giftProblem, timing } from '../shared/items.ts'
+import { gridFor, trackFor } from '../shared/courses.ts'
+import { advanceShot, contact } from './projectiles.ts'
+import {
+  bonusProblem,
+  bonusRules,
+  boxes,
+  giftProblem,
+  timing,
+  isPower,
+  powerAt,
+  giantScale,
+} from '../shared/items.ts'
 import type { Bonus, Gift, ItemState, Status, Impact } from '../shared/items.ts'
 import { laps } from '../shared/protocol.ts'
 
@@ -46,6 +55,7 @@ export class RaceItems {
   }
   private state: ItemState = {
     active: {},
+    powers: {},
     shots: [],
     swap: null,
     shell: null,
@@ -60,12 +70,22 @@ export class RaceItems {
     // object already published in a snapshot.
     return {
       boxes: this.ready.map((at) => at <= t),
-      items: { ...this.state, active: { ...this.state.active } },
+      items: { ...this.state, powers: { ...this.state.powers }, active: { ...this.state.active } },
     }
   }
 
   has(id: number, kind: Impact, t: number) {
     return (this.state.active[id]?.[kind] ?? 0) > t + 1e-8
+  }
+
+  power(id: number, t: number) {
+    return powerAt(this.state, id, t)
+  }
+
+  private evade(id: number, t: number) {
+    this.state.shots = this.state.shots.map((s) =>
+      s.target === id && !s.end ? { ...s, end: { at: t, reason: 'evaded' } } : s,
+    )
   }
 
   private apply(id: number, changes: Status) {
@@ -78,6 +98,15 @@ export class RaceItems {
       sender = cars[id]
     const error = giftProblem(gift, id, leader, laps - first.progress, t, this.state)
     if (error) return error
+    if (isPower(gift)) {
+      this.state.powers[id] = { kind: gift, at: t, hits: [] }
+      // A transformation can rescue a kart already trapped, spun or frozen.
+      sender.slowUntil = 0
+      this.apply(id, { jump: 0, freeze: 0, spin: 0, bump: 0, crush: 0 })
+      this.evade(id, t)
+      if (this.state.shell?.target === id && this.state.shell.outcome === 'hit') this.state.shell = null
+      return
+    }
     const action = { source: id, target: leader, at: t }
     if (gift === 'swap') {
       const index = order.indexOf(id)
@@ -101,9 +130,7 @@ export class RaceItems {
     if (reason) return reason
     if (kind === 'invisible') {
       this.apply(id, { invisible: t + timing.invisible })
-      this.state.shots = this.state.shots.map((s) =>
-        s.target === id && !s.end ? { ...s, end: { at: t, reason: 'evaded' } } : s,
-      )
+      this.evade(id, t)
     } else {
       const target = kind === 'missile' ? order[order.indexOf(id) - 1] : null
       const origin = this.track.locate(car.progress, car.offset)
@@ -118,20 +145,71 @@ export class RaceItems {
     return this.state.shots
   }
 
-  positions(cars: Kart[]) {
-    if (!this.state.shots.length) return []
+  positions(cars: Kart[], t = 0) {
+    if (
+      !this.state.shots.length &&
+      !Object.values(this.state.powers).some((p) => p.kind === 'giant' && t < p.at + timing.giant)
+    )
+      return []
     return cars.map((car) => this.track.locate(car.progress, car.offset))
   }
 
-  moveShots(t: number, cars: Kart[], before: ReturnType<RaceItems['positions']>) {
+  crush(
+    t: number,
+    cars: Kart[],
+    before: ReturnType<RaceItems['positions']>,
+    after: ReturnType<RaceItems['positions']>,
+  ) {
+    if (!before.length) return
+    for (const key in this.state.powers) {
+      const id = Number(key),
+        power = this.power(id, t)
+      if (power?.kind !== 'giant') continue
+      const origin = before[id],
+        end = after[id]
+      const extent = gridFor(cars.length).kartScale * (1 + giantScale(t - power.at))
+      // Sweep relative motion in the kart's own axes. A front bumper reaches
+      // farther than a side pod, including in turns and across the finish line.
+      const c = Math.cos(end.angle),
+        s = Math.sin(end.angle)
+      const local = (x: number, y: number) => ({ x: (x * c + y * s) / 10, y: (y * c - x * s) / 7 })
+      const start = { x: 0, y: 0 }
+      const step = local(end.x - origin.x, end.y - origin.y)
+      const hits: number[] = []
+      for (const car of cars) {
+        const j = car.id
+        if (
+          j === id ||
+          this.power(j, t) ||
+          power.hits.includes(j) ||
+          this.has(j, 'jump', t) ||
+          this.has(j, 'crush', t)
+        )
+          continue
+        const a = local(before[j].x - origin.x, before[j].y - origin.y)
+        const b = local(after[j].x - origin.x, after[j].y - origin.y)
+        if (!contact(start, step.x, step.y, a, b, extent, 1)) continue
+        hits.push(j)
+        car.speed *= 0.5
+        this.apply(j, { crush: t + timing.crush })
+      }
+      if (hits.length) this.state.powers[id] = { ...power, hits: [...power.hits, ...hits] }
+    }
+  }
+
+  moveShots(
+    t: number,
+    cars: Kart[],
+    before: ReturnType<RaceItems['positions']>,
+    after = this.positions(cars, t),
+  ) {
     const hits: { source: number; victim: number; kind: 'bomb' | 'missile'; count: number }[] = []
-    if (!before.length) return hits
-    const after = this.positions(cars)
-    const invisible = (id: number) => this.has(id, 'invisible', t)
+    if (!before.length || !this.state.shots.length) return hits
+    const immune = (id: number) => !!this.power(id, t) || this.has(id, 'invisible', t)
     this.state.shots = this.state.shots
       .filter((s) => !s.end || s.end.at + timing.blast > t)
       .map((s) => {
-        const next = advanceShot(s, t, this.track, before, after, invisible)
+        const next = advanceShot(s, t, this.track, before, after, immune)
         for (let i = s.dodges.length; i < next.dodges.length; i++)
           this.apply(next.dodges[i], { dodge: t + timing.dodge })
         for (let i = s.hits.length; i < next.hits.length; i++) {
@@ -146,6 +224,10 @@ export class RaceItems {
   }
 
   private absorb(id: number, t: number) {
+    if (this.power(id, t)) {
+      this.apply(id, { block: t + 0.55 })
+      return true
+    }
     if (!this.has(id, 'shield', t)) return false
     this.apply(id, { shield: 0, block: t + 0.55 })
     return true
@@ -153,6 +235,10 @@ export class RaceItems {
 
   update(t: number, cars: Kart[]) {
     const { active, swap, shell } = this.state
+    for (const key in this.state.powers) {
+      const id = Number(key)
+      if (t + 1e-8 >= this.state.powers[id].at + timing.powerDelay) delete this.state.powers[id]
+    }
     for (const key in active) {
       const id = Number(key),
         status = active[id]
@@ -217,6 +303,7 @@ export class RaceItems {
   // A fast approach in a blocked lane transfers a little speed. A short
   // grace period on both bumpers prevents a cascading pile-up.
   bump(rear: Kart, front: Kart, t: number) {
+    if (this.power(rear.id, t) || this.power(front.id, t)) return
     if (rear.speed - front.speed < 0.009 || t < 1) return
     for (const car of [rear, front]) {
       const state = this.state.active[car.id]

@@ -1,5 +1,12 @@
 import type Phaser from 'phaser'
-import { jumpPose, timing, type Shell, type Projectile, type ItemState } from '../../shared/items'
+import {
+  jumpPose,
+  powerAt,
+  timing,
+  type Shell,
+  type Projectile,
+  type ItemState,
+} from '../../shared/items'
 import type { trackFor } from '../../shared/courses'
 
 type Layer = Phaser.GameObjects.Graphics
@@ -156,7 +163,8 @@ export function kartFX(
   const { jump = 0, shield = 0, magnet = 0, block = 0, bump = 0, freeze = 0 } = status
   if (status.dodge && status.dodge > t)
     burst(g, x, y, 1 - (status.dodge - t) / timing.dodge, 0xb7afff, 21)
-  if ((status.invisible ?? 0) > t) {
+  const transformed = powerAt(state, id, t)
+  if ((status.invisible ?? 0) > t && !transformed) {
     // Let viewers follow the silhouette even while opponents lose their lock.
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * tau - t * 1.5,
@@ -184,7 +192,7 @@ export function kartFX(
         .strokePath()
     }
   }
-  if (shield > t) {
+  if (shield > t && !transformed) {
     const r = 13 + Math.sin(t * 7) * 0.7
     g.fillStyle(0x43ffce, 0.12)
       .fillCircle(x, y, r)

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { courseNames, skies } from '../../shared/courses'
 import { colors, laps } from '../../shared/protocol'
 import { snapshot as race, drivers, timer, connected } from '../session'
+import { carPreview } from '../game/champion'
 import Track from './Track.vue'
 import ItemBanner from './ItemBanner.vue'
 import ShotOverlay from './ShotOverlay.vue'
@@ -76,6 +77,13 @@ const lap = computed(() => {
             </div>
           </div>
           <strong :key="Math.ceil(race.remaining)">{{ Math.ceil(race.remaining) }}</strong>
+          <aside v-if="race.champion !== null" class="prize">
+            <img :src="carPreview()" alt="" />
+            <div>
+              <b>{{ drivers[race.champion]?.name }}</b
+              ><span>Au volant de l’Aurore GT</span>
+            </div>
+          </aside>
         </div>
         <div v-else-if="race?.stage === 'podium'" class="cover podium">
           <small>COURSE {{ race.round }}</small>
@@ -95,6 +103,12 @@ const lap = computed(() => {
           <div v-for="(pilot, i) in top" :key="i" :style="{ color: colors[pilot.color] }">
             {{ i + 1 }}. {{ pilot.name }}
           </div>
+          <aside class="prize">
+            <img :src="carPreview()" alt="Berline blanche et or, toit panoramique" />
+            <div>
+              <b>Aurore GT</b> <span>Pour {{ top[0]?.name }} à la prochaine course</span>
+            </div>
+          </aside>
           <small>Départ dans {{ Math.ceil(race.remaining) }} s</small>
         </div>
         <svg v-else-if="race?.lightning" class="lightning" viewBox="0 0 360 404">
@@ -283,8 +297,62 @@ const lap = computed(() => {
   margin: 2cqw 0;
   font: 900 italic 6cqw 'Exo 2';
 }
+.prize {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: center;
+  position: relative;
+  gap: 2.5cqw;
+  width: 78cqw;
+  min-height: 20cqw;
+  margin: 2.5cqw auto;
+  padding: 2cqw 3cqw;
+  background: linear-gradient(112deg, #583916, #271926 46%, #171329);
+  box-shadow:
+    inset 0 0 3cqw #ffa73429,
+    0 1.2cqw 3cqw #07071880;
+  border: 0.35cqw solid #ffdc72;
+  border-radius: 2cqw;
+  text-shadow: none;
+  font: 700 4cqw/1 'Barlow Condensed';
+}
+.prize img {
+  width: 43cqw;
+  margin: -3.5cqw -8cqw;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 0.6cqw 1cqw #ffb02e80);
+}
+.prize div {
+  min-width: 0;
+}
+.prize b {
+  display: block;
+  color: #ffe494;
+  font: 900 italic 5.7cqw/1.1 'Exo 2';
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prize span {
+  display: block;
+  color: #ffefcf;
+  margin-top: 0.85cqw;
+  overflow-wrap: anywhere;
+}
 .podium small:last-child {
-  margin-top: 4cqw;
+  margin-top: 1cqw;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prize img {
+    animation: prizeIntro 0.7s ease-out both;
+  }
+  @keyframes prizeIntro {
+    from {
+      opacity: 0;
+      transform: translateX(-11cqw) rotate(-12deg);
+    }
+  }
 }
 .lightning {
   background: linear-gradient(130deg, #a4e8ff48, transparent 65%);

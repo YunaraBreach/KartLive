@@ -54,6 +54,8 @@ export class CameraRig {
       subject &&
       shot &&
       (shot.kind === 'swap' ||
+        shot.kind === 'giant' ||
+        shot.kind === 'star' ||
         shot.kind === 'jump' ||
         shot.kind === 'bomb' ||
         shot.kind === 'missile' ||
@@ -90,9 +92,19 @@ export class CameraRig {
       this.center.x += (subject.x + Math.cos(subject.angle) * ahead - this.center.x) * ease
       this.center.y += (subject.y + Math.sin(subject.angle) * ahead - this.center.y) * ease
     }
-    const defaultZoom =
-      ((chasing ? 2.38 : shot ? 1.87 : 1.02) + (count === 200 ? 0.12 : count === 30 ? -0.06 : 0)) /
-      fullZoom
+    const framingZoom =
+      shot?.kind === 'champion'
+        ? 3.15
+        : shot?.kind === 'star'
+          ? 2.7
+          : shot?.kind === 'giant'
+            ? 2.07
+            : chasing
+              ? 2.38
+              : shot
+                ? 1.87
+                : 1.02
+    const defaultZoom = (framingZoom + (count === 200 ? 0.12 : count === 30 ? -0.06 : 0)) / fullZoom
     // Smoothstep both ends of a shot. Ease the subject's *screen* offset
     // separately so zoom never pushes an outside-lane kart out of frame.
     const followZoom = subject?.span

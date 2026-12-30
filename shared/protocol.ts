@@ -23,6 +23,7 @@ export type Shot = {
   id: number
   view: 'drone' | 'chase'
   kind:
+    | 'champion'
     | 'manual'
     | 'lead'
     | 'climb'
@@ -69,6 +70,7 @@ export type Motion = [progress: number, offset: number, effect: 0 | 1 | 2]
 
 export interface Snapshot {
   round: number
+  champion: number | null
   stage: Stage
   remaining: number
   paused: boolean

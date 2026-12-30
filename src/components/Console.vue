@@ -5,6 +5,7 @@ import AudioControls from './AudioControls.vue'
 import CameraControls from './CameraControls.vue'
 import { version } from '../../package.json'
 import { courseNames, skies, type Conditions } from '../../shared/courses'
+import { powerAt, giftNames } from '../../shared/items'
 import { actions, colors, densities } from '../../shared/protocol'
 import type { Command } from '../../shared/protocol'
 import { connected, drivers, error, send, snapshot as race, timer } from '../session'
@@ -20,8 +21,11 @@ const position = computed(() => (race.value?.order.indexOf(id.value) ?? -1) + 1)
 const status = computed(() => {
   const s = race.value
   if (!s) return ''
+  const power = powerAt(s.items, id.value, s.elapsed)
+  if (power) return giftNames[power.kind]
   const a = s.items.active[id.value]
   const labels = {
+    crush: 'Écrasé',
     invisible: 'Invisible',
     spin: 'Tête-à-queue',
     freeze: 'Immobilisé',

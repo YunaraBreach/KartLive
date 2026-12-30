@@ -1,5 +1,9 @@
 // Times are measured on the server's race clock, including for late joiners.
 export const timing = {
+  giant: 6,
+  star: 8,
+  crush: 2.5,
+  powerDelay: 15,
   invisible: 8,
   lock: 0.7,
   spin: 0.8,
@@ -21,7 +25,19 @@ export const timing = {
   roseDelay: 6,
 }
 
-export const gifts = ['swap', 'shell'] as const
+export const powers = ['giant', 'star'] as const
+export type Power = (typeof powers)[number]
+export const gifts = ['swap', 'shell', ...powers] as const
+export const giftNames = {
+  swap: 'Échange royal',
+  shell: 'Carapace bleue',
+  giant: 'Géant',
+  star: 'Étoile',
+}
+export function isPower(gift: Gift): gift is Power {
+  return gift === 'giant' || gift === 'star'
+}
+
 export type Gift = (typeof gifts)[number]
 export const itemColors = {
   missile: '#ff638a',
@@ -33,6 +49,8 @@ export const itemColors = {
   magnet: '#d88aff',
   shell: '#56cdff',
   swap: '#ffce55',
+  giant: '#ff8754',
+  star: '#83fff3',
 }
 export type Pickup = Exclude<keyof typeof itemColors, Gift>
 
@@ -110,12 +128,14 @@ export type Projectile = {
 }
 
 export type Impact =
-  'dodge' | 'invisible' | 'spin' | 'jump' | 'shield' | 'magnet' | 'block' | 'bump' | 'freeze'
+  'crush' | 'dodge' | 'invisible' | 'spin' | 'jump' | 'shield' | 'magnet' | 'block' | 'bump' | 'freeze'
 export type Status = Partial<Record<Impact, number>>
 type Cast = { source: number; target: number; at: number }
 export type Swap = Cast & { rank: number }
 export type Shell = Cast & { from: number; offset: number; outcome: 'flying' | 'blocked' | 'hit' }
+export type Transformation = { kind: Power; at: number; hits: number[] }
 export type ItemState = {
+  powers: Record<number, Transformation>
   shots: Projectile[]
   active: Record<number, Status>
   swap: Swap | null
@@ -123,6 +143,18 @@ export type ItemState = {
   usedSwap: number[]
   swapReady: number
   shellReady: number
+}
+
+// Keep the cast during its cooldown. Only the active interval protects the driver.
+export function powerAt(state: ItemState, id: number, t: number): Transformation | undefined {
+  const power = state.powers[id]
+  if (power && t + 1e-8 >= power.at && t + 1e-8 < power.at + timing[power.kind]) return power
+}
+
+// The car on screen and the collision envelope grow and shrink together.
+export function giantScale(age: number) {
+  const u = Math.max(0, Math.min(1, age / 0.28, (timing.giant - age) / 0.32))
+  return 1 + 1.12 * u * u * (3 - 2 * u)
 }
 
 // The missile can lock just one rank ahead, never skip an invisible driver.
@@ -133,6 +165,7 @@ export function bonusProblem(kind: Bonus, id: number, order: number[], t: number
   if (kind === 'missile') {
     const rank = order.indexOf(id)
     if (rank < 1) return 'Déjà en tête'
+    if (powerAt(state, order[rank - 1], t)) return 'Cible invincible'
     if ((state.active[order[rank - 1]]?.invisible ?? 0) > t + 1e-8) return 'Cible invisible'
   }
   return ''
@@ -151,6 +184,12 @@ export function giftProblem(
   if (id < 0) return 'Rejoins la course'
   if (t + 1e-8 < 3) return 'Départ protégé'
   if (distanceLeft <= 0.3) return 'Sprint protégé'
+  if (isPower(gift)) {
+    const previous = state.powers[id]
+    if (!previous) return ''
+    const left = previous.at + timing.powerDelay - t
+    return left > 0.0001 ? 'Disponible dans ' + Math.ceil(left) + ' s' : ''
+  }
   if (id === leader) return 'Déjà en tête'
   if (gift === 'swap' && state.usedSwap.includes(id)) return 'Échange déjà utilisé'
   const remaining = (gift === 'swap' ? state.swapReady : state.shellReady) - t

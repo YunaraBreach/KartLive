@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.6.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.7.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.5.0 à la v0.6.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.6.0 à la v0.7.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Choisir un pseudo, puis **Rejoindre**. Le nouveau pilote reprend un kart automatique avec sa position actuelle. **Cam** est déjà inscrit.
@@ -21,6 +21,25 @@ Pour passer de la v0.5.0 à la v0.6.0, arrêter le serveur avec Ctrl+C, récupé
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Géant, Étoile et Aurore GT · v0.7.0
+
+Dans la [régie](http://localhost:5173/admin), choisis un pilote inscrit sous **Simuler le chat**. Trois secondes après le feu vert, utilise **Cadeaux simulés → Géant** ou **Étoile**. Seule la commande de cadeau de la régie déclenche ces transformations. Les essais sont gratuits, sans prix ni transaction TikTok.
+
+| Cadeau | Durée | Effet |
+| --- | --- | --- |
+| **Géant** | 6 s | Le kart double de taille et roule 50 % plus vite. Chaque pilote touché au sol s’aplatit et perd 50 % de sa vitesse pendant 2,5 s. Un même Géant ne peut écraser un adversaire qu’une fois par activation. |
+| **Étoile** | 8 s | La carrosserie change de couleur, des étoiles tournent autour du kart et une traînée arc-en-ciel suit sa trajectoire. Le pilote conserve son allure habituelle. |
+
+Les deux transformations annulent les pénalités en cours, permettent de traverser le peloton et protègent des tirs, de la carapace, des pièges, de l’éclair et des autres Géants. **L’échange royal fonctionne toujours** et chaque pilote garde sa transformation. Un bouclier classique déjà présent reste disponible jusqu’à son expiration.
+
+Le leader peut aussi se transformer. Le délai entre deux transformations est de **15 s par pilote** à partir de l’activation. Les autres pilotes peuvent utiliser leur cadeau en même temps. Le sprint protégé commence à 70 % du dernier tour. La pause fige les compteurs. En **Auto**, la caméra passe en Drone pour le Géant et en Poursuite pour l’Étoile. Les vues manuelles restent prioritaires.
+
+### La voiture du champion
+
+La première place débloque **Aurore GT**, une berline blanche et or à toit panoramique. Elle apparaît au podium et remplace le kart du vainqueur **pour la course suivante seulement**. Une étoile dorée distingue son pseudo. La caméra Auto suit ses quatre premières secondes de course. La voiture ne donne aucun avantage de vitesse, de collision ou de protection.
+
+Le jeu conserve la récompense pendant les changements de grille avant le feu vert. Elle reste liée au pilote, même si sa position dans la liste change. Un joueur qui reprend la place d’un bot champion ne reçoit pas sa voiture. Une nouvelle victoire renouvelle la récompense. Une manche interrompue après le départ ne désigne aucun vainqueur.
 
 ## Son du live · v0.6.0
 
@@ -68,14 +87,14 @@ Les pseudos restent horizontaux en virage. Une pointe colorée indique le kart e
 
 ## Objets, cadeaux et collisions · v0.4.0
 
-Dans **Simuler le chat**, choisir le pilote qui envoie le cadeau. Attendre trois secondes après le feu vert. Sous **Cadeaux simulés**, les boutons indiquent quand un cadeau est disponible. La cible est le pilote en tête au moment du clic. Pour tester une riposte après un échange, inscrire un second pseudo et sélectionner la carapace.
+Dans **Simuler le chat**, choisir le pilote qui envoie le cadeau. Attendre trois secondes après le feu vert. Sous **Cadeaux simulés**, les boutons indiquent quand un cadeau est disponible. Pour l’échange royal et la carapace bleue, la cible est le pilote en tête au moment du clic. Pour tester une riposte après un échange, inscrire un second pseudo et sélectionner la carapace.
 
 | Cadeau simulé | Effet | Limite |
 | --- | --- | --- |
 | **Échange royal** | Le pilote échange sa position exacte, son tour et sa voie avec le premier. Chaque pilote garde ses objets. La compensation de départ suit la position échangée. | Une fois par pilote et par course, avec 18 s entre deux échanges sur toute la grille |
 | **Carapace bleue** | Elle poursuit sa cible pendant 2,4 s, même si un autre kart passe en tête. Sans bouclier, la cible s’immobilise 1,5 s puis repart. | 10 s entre deux tirs sur toute la grille |
 
-Les deux cadeaux utilisent une commande de régie distincte du chat. Ils se bloquent pendant une autre action spéciale, pendant la pause, pour le pilote en tête et dès que le leader a parcouru 70 % du dernier tour. L’échange attend que les deux pilotes soient au sol. Une demande refusée ne consomme aucun bonus. Les essais sont gratuits et aucun prix, compte TikTok ou paiement n’est configuré.
+Les deux cadeaux utilisent une commande de régie distincte du chat. Ils se bloquent pendant un échange ou une carapace, pendant la pause, pour le pilote en tête et dès que le leader a parcouru 70 % du dernier tour. L’échange attend que les deux pilotes soient au sol. Une demande refusée ne consomme aucun bonus. Les essais sont gratuits et aucun prix, compte TikTok ou paiement n’est configuré.
 
 En mode **Auto**, la caméra cadre l’échange, l’arrivée de la carapace et certains sauts. La mini-carte indique la position de l’autre kart ou du projectile. Les modes manuels conservent leur cadrage. Chaque objet utilise le temps de course partagé par la régie et la diffusion.
 
@@ -155,6 +174,7 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `src/game/nameplates.ts` projette les karts à l’écran et place les pseudos en tenant compte des autres karts, des objets et de la mini-carte.
 - `shared/items.ts` définit les emplacements et les durées. `server/items.ts` résout les contacts, les ramassages et les cadeaux.
 - `server/projectiles.ts` calcule le premier mur rencontré et les contacts avec les karts en mouvement entre deux pas de simulation.
+- `src/game/champion.ts` dessine la berline du vainqueur. `src/game/powerFX.ts` anime les transformations, les traînées et les écrasements.
 - `src/game/itemArt.ts` et `src/game/itemFX.ts` dessinent les objets et animent les effets à partir des états du serveur.
 - `server/race.ts` gère les manches, les trajectoires et le classement à 30 pas par seconde.
 - `server/live.ts` transmet 15 états par seconde via Socket.IO. Le client interpole les positions.

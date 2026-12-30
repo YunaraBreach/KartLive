@@ -72,13 +72,13 @@ export function advanceShot(
   track: Track,
   before: Point[],
   after: Point[],
-  invisible: (id: number) => boolean,
+  immune: (id: number) => boolean,
 ) {
   if (shot.end || t <= shot.at) return shot
   const { source, target, at } = shot
   const next = { ...shot }
   if (target !== null) {
-    if (invisible(target)) return { ...shot, end: { at: t, reason: 'evaded' as const } }
+    if (immune(target)) return { ...shot, end: { at: t, reason: 'evaded' as const } }
     const goal = after[target]
     if (t - at < timing.lock) {
       next.x = after[source].x
@@ -100,7 +100,7 @@ export function advanceShot(
   for (let id = 0; id < after.length; id++) {
     if (id === source || (target !== null && id !== target) || shot.hits.includes(id)) continue
     if (!contact(shot, dx, dy, before[id], after[id], r, limit)) continue
-    if (invisible(id)) {
+    if (immune(id)) {
       if (!shot.dodges.includes(id)) next.dodges = [...next.dodges, id]
       continue
     }

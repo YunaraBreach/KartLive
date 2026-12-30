@@ -143,6 +143,7 @@ test('carapace guidée, pause en vol, arrêt complet puis reprise du pilote cibl
   r.control({ type: 'restart' })
   assert.deepEqual(r.snapshot().items, {
     active: {},
+    powers: {},
     shots: [],
     swap: null,
     shell: null,

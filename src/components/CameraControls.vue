@@ -66,8 +66,8 @@ function pick(event: Event) {
           {{ camera?.mode === 'auto' ? 'Moments forts' : 'Vue d’ensemble' }}
         </option>
         <option value="">Tête de course</option>
-        <option v-for="p in drivers" :key="p.name" :value="p.name">
-          {{ p.name }}{{ p.bot ? ' · Bot' : '' }}
+        <option v-for="(p, i) in drivers" :key="p.name" :value="p.name">
+          {{ p.name }}{{ i === snapshot?.champion ? ' · Champion' : '' }}{{ p.bot ? ' · Bot' : '' }}
         </option>
       </select>
     </div>
