@@ -53,7 +53,8 @@ export class CameraRig {
     if (
       subject &&
       shot &&
-      (shot.kind === 'swap' ||
+      (((shot.kind === 'ramp' || shot.kind === 'steer') && this.driver !== shot.id) ||
+        shot.kind === 'swap' ||
         shot.kind === 'giant' ||
         shot.kind === 'star' ||
         shot.kind === 'jump' ||
@@ -65,7 +66,7 @@ export class CameraRig {
       this.lastCut = shot.since
       this.center = { x: subject.x, y: subject.y }
       this.driver = target
-      this.angle = 0
+      this.angle = chasing ? radians(-Math.PI / 2 - subject.angle) : 0
       this.travel = 1
       this.zoom = 1.28 / fullZoom
     }
@@ -84,7 +85,7 @@ export class CameraRig {
       if (this.driver === null) this.center = { x: subject.x, y: subject.y }
       this.driver = target
       // Place the kart slightly below the middle of the chase frame.
-      const ahead = chasing ? 35 : shot ? 19 : 32
+      const ahead = shot?.kind === 'ramp' ? 39 : chasing ? 35 : shot ? 19 : 32
       const ease = approach(
         shot?.kind === 'bomb' || shot?.kind === 'missile' ? 15 : chasing ? 10 : 7,
         dt,
@@ -93,17 +94,21 @@ export class CameraRig {
       this.center.y += (subject.y + Math.sin(subject.angle) * ahead - this.center.y) * ease
     }
     const framingZoom =
-      shot?.kind === 'champion'
-        ? 3.15
-        : shot?.kind === 'star'
-          ? 2.7
-          : shot?.kind === 'giant'
-            ? 2.07
-            : chasing
-              ? 2.38
-              : shot
-                ? 1.87
-                : 1.02
+      shot?.kind === 'ramp'
+        ? 2.08
+        : shot?.kind === 'steer'
+          ? 2.14
+          : shot?.kind === 'champion'
+            ? 3.15
+            : shot?.kind === 'star'
+              ? 2.7
+              : shot?.kind === 'giant'
+                ? 2.07
+                : chasing
+                  ? 2.38
+                  : shot
+                    ? 1.87
+                    : 1.02
     const defaultZoom = (framingZoom + (count === 200 ? 0.12 : count === 30 ? -0.06 : 0)) / fullZoom
     // Smoothstep both ends of a shot. Ease the subject's *screen* offset
     // separately so zoom never pushes an outside-lane kart out of frame.

@@ -1,9 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { bonusNames, itemColors, timing, powerAt, giftNames } from '../../shared/items'
+import LaneGuide from './LaneGuide.vue'
 import { iconUrl } from '../game/itemArt'
 import { drivers, snapshot } from '../session'
 
+const guide = computed(() => {
+  const s = snapshot.value
+  if (!s?.camera.shot) return
+  const id = s.camera.shot.id
+  if (
+    s.camera.shot?.kind === 'ramp' ||
+    s.camera.target === drivers.value[id]?.name ||
+    !drivers.value[id]?.bot
+  )
+    return id
+})
 const banner = computed(() => {
   const s = snapshot.value
   if (!s) return
@@ -58,6 +70,17 @@ const banner = computed(() => {
       value: left.toFixed(1).replace('.', ',') + ' s',
       fraction: left / duration,
     }
+  }
+  for (const kind of ['ramp', 'pad'] as const) {
+    const left = (active[id]?.[kind] ?? 0) - t
+    if (left > 0)
+      return {
+        icon: kind,
+        title: kind === 'ramp' ? 'Tremplin · En vol' : 'Boost au sol',
+        text: name(id),
+        value: Math.max(0.1, left).toFixed(1).replace('.', ',') + ' s',
+        fraction: left / timing[kind],
+      }
   }
   const crush = (active[id]?.crush ?? 0) - t
   if (crush > 0)
@@ -166,6 +189,7 @@ const banner = computed(() => {
     <strong>{{ banner.value }}</strong>
     <i :style="{ transform: 'scaleX(' + Math.min(1, Math.max(0, banner.fraction)) + ')' }"></i>
   </div>
+  <LaneGuide v-else-if="guide != null" :id="guide" />
 </template>
 <style scoped>
 .ribbon {

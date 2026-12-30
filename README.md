@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.7.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.8.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.6.0 à la v0.7.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.7.0 à la v0.8.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Choisir un pseudo, puis **Rejoindre**. Le nouveau pilote reprend un kart automatique avec sa position actuelle. **Cam** est déjà inscrit.
@@ -21,6 +21,18 @@ Pour passer de la v0.6.0 à la v0.7.0, arrêter le serveur avec Ctrl+C, récupé
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Rampes et changements de voie · v0.8.0
+
+Pour un premier essai, sélectionne **Cam** dans **Caméra → Suivre**, puis **Poursuite**. Après le feu vert, ouvre **Simuler le chat** et garde le pseudo **Cam**. Les deux boutons fléchés et le champ de chat font la même chose. Tu peux aussi rejoindre la course sous un autre pseudo.
+
+- Les **cinq bandes orange et rose** couvrent chacune deux voies. Les flèches défilent dans le sens de la course. Passe dessus pour obtenir **2 s de turbo**. Les bandes restent disponibles pour tout le peloton. Le serveur tire leurs positions au sort à chaque nouvelle manche, même sur le même circuit. Elles restent fixes pendant les trois tours.
+- Les **deux rampes turquoise** couvrent chacune trois voies. Au bout de la rampe, le kart décolle pendant **2,2 s**. Son ombre suit sa trajectoire. Il passe au-dessus du trafic et des objets au sol, puis rebondit à l’atterrissage.
+- Le guide indique la distance et les voies à viser. Le petit kart blanc indique ta position. Les cases jaunes annoncent une bande, les cases turquoise une rampe. Si tu lis **← left ×2**, envoie deux fois `left`. Un contour blanc marque la voie demandée pendant la manœuvre.
+
+`left` et `right` déplacent la cible d’**une voie** par message, du point de vue du pilote. Le préfixe `!` est facultatif. Espace deux commandes d’au moins **0,25 s**. Le kart essaie de rejoindre et de garder cette voie pendant **5 s** à partir de la dernière commande. Si elle est occupée, il attend une ouverture. En vol, il attend de se poser. Le pilotage automatique reprend ensuite. L’échange royal annule les consignes des deux pilotes concernés.
+
+En **Auto**, la caméra suit les changements de voie et certains sauts. Un cadeau en cours ou le saut d’un autre joueur peut garder la priorité à l’écran. La régie affiche toujours le guide du pseudo choisi. La diffusion montre celui du pilote suivi quand aucun bandeau de bonus ne le recouvre.
 
 ## Géant, Étoile et Aurore GT · v0.7.0
 
@@ -144,7 +156,7 @@ Les karts ont trois carrosseries, des phares et des traînées colorées. Les ef
 
 ## Règles du prototype
 
-- Quatre circuits, 30, 100 ou 200 karts et 34 à 40 emplacements par tracé, dont 16 turbos. Les bots complètent la grille. Les positions de départ sont tirées au sort.
+- Quatre circuits, 30, 100 ou 200 karts et 34 à 40 objets par tracé, dont 16 turbos, plus cinq bandes de boost et deux rampes. Les bots complètent la grille. Les positions de départ sont tirées au sort.
 - Les pilotes anticipent les karts plus lents, vérifient les distances devant et derrière, puis réservent les deux voies pendant un dépassement. La distance de sécurité tient compte du rayon des virages.
 - La course se termine quand le premier pilote boucle trois tours. Le podium reprend les trois premiers du classement à cet instant. La prochaine grille apparaît sept secondes après le podium.
 - Un changement d’effectif relance la manche. Si la grille rétrécit, les premiers inscrits conservent leur place dans la limite de sa capacité.
@@ -157,6 +169,8 @@ Choisir le pseudo qui émet la commande, puis utiliser le champ de chat ou les b
 | Commande | Effet |
 | --- | --- |
 | `!play` | Remplacer un bot disponible ou retrouver son kart |
+| `left` ou `!left` | Viser la voie à gauche du pilote |
+| `right` ou `!right` | Viser la voie à droite du pilote |
 | `!me` | Repérer le kart et déclencher un plan drone en mode Auto |
 | `!boost` | Activer le turbo pendant 3 secondes |
 | `!rose` | Simuler un cadeau et activer le turbo pendant 5 secondes |
@@ -169,6 +183,7 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `src/components/` contient la vue de diffusion et la régie Vue 3.
 - `src/game/` contient la scène Phaser, les décors et les sprites dessinés en code.
 - `shared/courses.ts` décrit les tracés, la météo et la grille. Le serveur, les karts, le fond de piste et la mini-carte utilisent les mêmes coordonnées.
+- `server/road.ts` place les rampes et les bandes et détecte les passages. `shared/road.ts` partage leurs dimensions entre le moteur, le guide et le rendu de `src/game/roadArt.ts`.
 - `server/director.ts` choisit les temps forts pour tous les écrans. `src/game/camera.ts` calcule le cadrage et les transitions.
 - `src/audio.ts` gère l’écoute locale et le démarrage du son. `src/game/soundCues.ts` repère les nouveaux événements à proximité de la caméra. `src/game/soundMix.ts` joue la boucle locale `public/audio/pixel-night.mp3` et transforme de courts extraits de percussions et de clavier de ce morceau en bruitages avec Web Audio.
 - `src/game/nameplates.ts` projette les karts à l’écran et place les pseudos en tenant compte des autres karts, des objets et de la mini-carte.

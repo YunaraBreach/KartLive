@@ -1,12 +1,23 @@
 import { bonuses, type Bonus, gifts, type Gift, type ItemState } from './items.ts'
 import { layouts, weatherTypes } from './courses.ts'
+import type { Strip, Steering } from './road.ts'
 import type { Conditions } from './courses.ts'
 export const densities = [30, 100, 200] as const
 export type Density = (typeof densities)[number]
 export const laps = 3
 export const tick = 1 / 30
 export const snapshotInterval = 2 * tick
-export const actions = ['!play', '!me', '!boost', '!rose', '!eclair'] as const
+export const actions = [
+  '!play',
+  '!me',
+  '!boost',
+  '!rose',
+  '!eclair',
+  'left',
+  'right',
+  '!left',
+  '!right',
+] as const
 export type Command = (typeof actions)[number]
 
 export const labelModes = ['auto', 'all', 'off'] as const
@@ -23,6 +34,8 @@ export type Shot = {
   id: number
   view: 'drone' | 'chase'
   kind:
+    | 'steer'
+    | 'ramp'
     | 'champion'
     | 'manual'
     | 'lead'
@@ -76,6 +89,8 @@ export interface Snapshot {
   paused: boolean
   elapsed: number
   motion: Motion[]
+  road: Strip[]
+  steering: Record<number, Steering>
   order: number[]
   course: Conditions
   camera: CameraState

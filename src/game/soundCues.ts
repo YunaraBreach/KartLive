@@ -27,6 +27,7 @@ function changes(before: Snapshot, s: Snapshot) {
   for (let id = 0; id < s.motion.length; id++) {
     if (
       s.motion[id][2] === 1 &&
+      current.active[id]?.pad === old.active[id]?.pad &&
       (before.motion[id][2] !== 1 ||
         (shot?.kind === 'turbo' && shot.id === id && shot.since !== before.camera.shot?.since))
     )
@@ -38,6 +39,8 @@ function changes(before: Snapshot, s: Snapshot) {
       last = old.active[id]
     if (!effects) continue
     for (const key of [
+      'ramp',
+      'pad',
       'crush',
       'spin',
       'freeze',
@@ -54,11 +57,13 @@ function changes(before: Snapshot, s: Snapshot) {
       const kind =
         key === 'spin' || key === 'freeze'
           ? 'blast'
-          : key === 'jump'
-            ? 'spring'
-            : key === 'bump' || key === 'crush'
-              ? 'bump'
-              : 'sparkle'
+          : key === 'pad'
+            ? 'boost'
+            : key === 'ramp' || key === 'jump'
+              ? 'spring'
+              : key === 'bump' || key === 'crush'
+                ? 'bump'
+                : 'sparkle'
       events.push({ kind, id })
     }
   }

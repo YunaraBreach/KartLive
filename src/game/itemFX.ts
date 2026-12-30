@@ -1,3 +1,4 @@
+import { flightPose } from '../../shared/road'
 import type Phaser from 'phaser'
 import {
   jumpPose,
@@ -133,7 +134,7 @@ export function kartFX(
   state: ItemState,
   id: number,
   t: number,
-  ground: Point,
+  ground: Point & { angle: number },
   rotation: number,
 ) {
   const status = state.active[id]
@@ -245,6 +246,59 @@ export function kartFX(
       .beginPath()
       .arc(x, y, 20, -Math.PI / 2, -Math.PI / 2 + tau * (1 - f))
       .strokePath()
+  }
+  const { ramp = 0, pad = 0 } = status
+  if (pad > t) {
+    const u = 1 - (pad - t) / timing.pad
+    burst(floor, x, y, u * 4, 0xffcb25, 25)
+    for (const sign of [-1, 1]) {
+      const dx = Math.cos(ground.angle),
+        dy = Math.sin(ground.angle)
+      const ox = x - sign * 5 * dy,
+        oy = y + sign * 5 * dx
+      const length = (25 + Math.sin(30 * t) * 5) * Math.min(1, (pad - t) * 4)
+      floor
+        .lineStyle(3, 0xff4376, 0.72)
+        .lineBetween(ox, oy, ox - dx * length, oy - dy * length)
+        .lineStyle(1.3, 0xffef79, 1)
+        .lineBetween(ox, oy, ox - dx * length * 0.83, oy - dy * length * 0.83)
+    }
+  }
+  if (ramp && ramp + timing.landing > t) {
+    const pose = flightPose(t, ramp, timing.ramp)
+    const h = pose.height
+    const ax = x - Math.sin(rotation) * h,
+      ay = y - Math.cos(rotation) * h
+    if (t < ramp) {
+      const arc = h / 43
+      floor.fillStyle(0x040418, 0.68 - 0.23 * arc).fillEllipse(x, y, 21 - 7 * arc, 13 - 5 * arc)
+      floor.lineStyle(1.15, 0x6fffed, 0.68).strokeEllipse(x, y, 21 - 7 * arc, 13 - 5 * arc)
+      burst(floor, x, y, (t - ramp + timing.ramp) / 0.39, 0x64ffff, 25)
+      // Thin slipstreams curve away from the kart towards its shadow.
+      const dx = Math.cos(ground.angle),
+        dy = Math.sin(ground.angle)
+      for (const sign of [-1, 1]) {
+        const spread = 8 * sign * pose.scale
+        const bx = ax - dy * spread,
+          by = ay + dx * spread
+        for (let i = 0; i < 6; i++) {
+          const u = (i + 1) / 6,
+            v = i / 6
+          const px = (f: number) => bx - dx * f * 32 + Math.sin(rotation) * h * f * f * 0.44
+          const py = (f: number) => by - dy * f * 32 + Math.cos(rotation) * h * f * f * 0.44
+          g.lineStyle(2.4 - u * 1.8, i < 2 ? 0xffffff : 0x5cf7ff, arc * (1 - v)).lineBetween(
+            px(v),
+            py(v),
+            px(u),
+            py(u),
+          )
+        }
+      }
+    } else {
+      burst(floor, x, y, pose.land, 0x7dffed, 26)
+      burst(g, x, y, pose.land * 1.5, 0xfff7cb, 15)
+    }
+    return { ...pose, x: ax, y: ay }
   }
   if (jump && jump + timing.landing > t) {
     const pose = jumpPose(t, jump)

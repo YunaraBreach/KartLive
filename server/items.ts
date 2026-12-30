@@ -164,7 +164,7 @@ export class RaceItems {
     for (const key in this.state.powers) {
       const id = Number(key),
         power = this.power(id, t)
-      if (power?.kind !== 'giant') continue
+      if (power?.kind !== 'giant' || this.has(id, 'ramp', t)) continue
       const origin = before[id],
         end = after[id]
       const extent = gridFor(cars.length).kartScale * (1 + giantScale(t - power.at))
@@ -183,6 +183,7 @@ export class RaceItems {
           this.power(j, t) ||
           power.hits.includes(j) ||
           this.has(j, 'jump', t) ||
+          this.has(j, 'ramp', t) ||
           this.has(j, 'crush', t)
         )
           continue
@@ -209,7 +210,14 @@ export class RaceItems {
     this.state.shots = this.state.shots
       .filter((s) => !s.end || s.end.at + timing.blast > t)
       .map((s) => {
-        const next = advanceShot(s, t, this.track, before, after, immune)
+        const next = advanceShot(
+          s,
+          t,
+          this.track,
+          before,
+          after,
+          (id) => immune(id) || (s.kind === 'bomb' && this.has(id, 'ramp', t)),
+        )
         for (let i = s.dodges.length; i < next.dodges.length; i++)
           this.apply(next.dodges[i], { dodge: t + timing.dodge })
         for (let i = s.hits.length; i < next.hits.length; i++) {
@@ -265,9 +273,16 @@ export class RaceItems {
     return { id, blocked }
   }
 
+  roadEffect(kind: 'ramp' | 'pad', car: Kart, t: number) {
+    if (this.has(car.id, 'jump', t) || this.has(car.id, 'ramp', t)) return false
+    if (kind === 'pad') car.turboUntil = Math.max(car.turboUntil, t + timing.pad)
+    this.apply(car.id, { [kind]: t + timing[kind] })
+    return true
+  }
+
   collect(car: Kart, old: number, t: number, order: number[] = []) {
     const id = car.id
-    if (this.has(id, 'jump', t)) return
+    if (this.has(id, 'jump', t) || this.has(id, 'ramp', t)) return
     const magnet = this.has(id, 'magnet', t)
     for (let i = 0; i < boxes.length; i++) {
       const [p, offset, kind] = boxes[i]
@@ -311,6 +326,7 @@ export class RaceItems {
         state &&
         ((state.bump ?? -2) + timing.contactGrace > t ||
           (state.jump ?? 0) > t ||
+          (state.ramp ?? 0) > t ||
           (state.freeze ?? 0) > t)
       )
         return

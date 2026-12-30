@@ -13,6 +13,8 @@ const position = computed(() => (snapshot.value?.order.indexOf(shot.value?.id ??
 const labels = {
   ...bonusNames,
   ...giftNames,
+  steer: 'Changement de voie',
+  ramp: 'Tremplin',
   champion: 'Champion en titre',
   jump: 'Caisse piège',
   lead: 'En tête',

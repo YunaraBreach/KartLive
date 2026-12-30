@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import LaneGuide from './LaneGuide.vue'
 import GiftControls from './GiftControls.vue'
 import AudioControls from './AudioControls.vue'
 import CameraControls from './CameraControls.vue'
@@ -25,6 +26,8 @@ const status = computed(() => {
   if (power) return giftNames[power.kind]
   const a = s.items.active[id.value]
   const labels = {
+    ramp: 'En vol',
+    pad: 'Boost au sol',
     crush: 'Écrasé',
     invisible: 'Invisible',
     spin: 'Tête-à-queue',
@@ -158,6 +161,7 @@ function submit() {
           >
         </div>
         <p v-else>Rejoins la grille pour prendre la place d’un bot.</p>
+        <LaneGuide v-if="id >= 0" :id="id" controls />
         <div class="buttons powers">
           <button :disabled="!active || id < 0" @click="play('!boost')">
             <svg viewBox="0 0 24 24" fill="#ffdd4c"><path d="M12 1h8l-6 8h6L6 24l4-11H4z" /></svg> Turbo
@@ -183,14 +187,14 @@ function submit() {
           <input
             v-model="message"
             aria-label="Commande"
-            placeholder="!play, !me, !boost, !rose, !eclair"
+            placeholder="left, right, !play, !me, !boost…"
             maxlength="30"
             @input="error = ''"
           />
           <button aria-label="Envoyer" :disabled="!active">→</button>
         </form>
         <p v-if="error" class="issue" role="alert">{{ error }}</p>
-        <p v-else>Turbo 3 s · Rose 5 s · Éclair ralentit les adversaires.</p>
+        <p v-else>left et right déplacent le kart d’une voie. Vise les cases colorées.</p>
       </section>
     </fieldset>
     <footer>

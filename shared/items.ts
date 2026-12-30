@@ -9,6 +9,8 @@ export const timing = {
   spin: 0.8,
   blast: 0.56,
   dodge: 0.7,
+  ramp: 2.2,
+  pad: 2,
   jump: 0.96,
   landing: 0.24,
   shield: 5,
@@ -49,10 +51,12 @@ export const itemColors = {
   magnet: '#d88aff',
   shell: '#56cdff',
   swap: '#ffce55',
+  pad: '#ffca42',
+  ramp: '#53fff3',
   giant: '#ff8754',
   star: '#83fff3',
 }
-export type Pickup = Exclude<keyof typeof itemColors, Gift>
+export type Pickup = Exclude<keyof typeof itemColors, Gift | 'ramp' | 'pad'>
 
 export const bonuses = ['missile', 'bomb', 'invisible'] as const
 export type Bonus = (typeof bonuses)[number]
@@ -128,7 +132,18 @@ export type Projectile = {
 }
 
 export type Impact =
-  'crush' | 'dodge' | 'invisible' | 'spin' | 'jump' | 'shield' | 'magnet' | 'block' | 'bump' | 'freeze'
+  | 'ramp'
+  | 'pad'
+  | 'crush'
+  | 'dodge'
+  | 'invisible'
+  | 'spin'
+  | 'jump'
+  | 'shield'
+  | 'magnet'
+  | 'block'
+  | 'bump'
+  | 'freeze'
 export type Status = Partial<Record<Impact, number>>
 type Cast = { source: number; target: number; at: number }
 export type Swap = Cast & { rank: number }
@@ -195,7 +210,12 @@ export function giftProblem(
   const remaining = (gift === 'swap' ? state.swapReady : state.shellReady) - t
   if (remaining > 0.0001) return 'Disponible dans ' + Math.ceil(remaining) + ' s'
   if (state.shell || state.swap) return 'Action en cours'
-  if (gift === 'swap' && [leader, id].some((i) => (state.active[i]?.jump ?? 0) > t))
+  if (
+    gift === 'swap' &&
+    [leader, id].some(
+      (i) => Math.max(state.active[i]?.jump ?? 0, state.active[i]?.ramp ?? 0) > t + 1e-8,
+    )
+  )
     return 'Kart en vol'
   return ''
 }

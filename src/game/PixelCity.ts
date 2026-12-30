@@ -4,6 +4,7 @@ import { colors, snapshotInterval } from '../../shared/protocol'
 import type { Snapshot } from '../../shared/protocol'
 import { soundFrame } from '../audio'
 import { drivers, snapshot } from '../session'
+import { RoadArt } from './roadArt'
 import { itemArt } from './itemArt'
 import { kartFX, projectile, shotFX } from './itemFX'
 import { sedan } from './champion'
@@ -22,6 +23,7 @@ const palette = colors.map((color) => parseInt(color.slice(1), 16))
 class PixelCity extends Phaser.Scene {
   private sprites: Phaser.GameObjects.Image[] = []
   private streaks: Phaser.GameObjects.Image[] = []
+  private road!: RoadArt
   private pickups: Phaser.GameObjects.Image[] = []
   private projectiles: Phaser.GameObjects.Image[] = []
   private shell!: Phaser.GameObjects.Image
@@ -41,6 +43,7 @@ class PixelCity extends Phaser.Scene {
   private layout?: Layout
 
   create() {
+    this.road = new RoadArt(this, scale)
     this.textures.addCanvas('turbo', crate())
     for (const kind of ['trap', 'shield', 'magnet', 'shell', 'swap', ...bonuses] as const)
       this.textures.addCanvas(kind, itemArt(kind))
@@ -196,6 +199,7 @@ class PixelCity extends Phaser.Scene {
       .setZoom(pose.zoom)
       .setRotation(pose.rotation)
       .centerOn(pose.x * scale, pose.y * scale)
+    this.road.draw(data.round, data.road, gridFor(count).lanes, track, t)
     const size = gridFor(count).kartScale
     while (this.sprites.length < count) {
       this.streaks.push(this.add.image(0, 0, 'trail0').setOrigin(1, 0.5).setDepth(2))
@@ -291,7 +295,7 @@ class PixelCity extends Phaser.Scene {
           kartSize * (1 - 0.32 * squash + 0.18 * crushed),
         )
         .setAlpha(invisible ? 0.2 + 0.07 * Math.sin(t * 11) : fx === 2 ? 0.78 : 1)
-      const depth = lift ? 4.4 : power ? 4.3 : focus ? 4 : champion ? 3.5 : 3
+      const depth = lift ? (focus ? 4.45 : 4.4) : power ? 4.3 : focus ? 4 : champion ? 3.5 : 3
       if (car.depth !== depth) car.setDepth(depth)
       tail.setVisible(fx === 1 && !power)
       if (fx === 1 && !power)
@@ -312,7 +316,7 @@ class PixelCity extends Phaser.Scene {
           focus,
           bend,
         )
-      if (focus && !power && !champion) this.mark(i, x, y, t, pose.zoom, !!shot)
+      if (focus && !power && !champion && !lift) this.mark(i, x, y, t, pose.zoom, !!shot)
     })
     this.effects.end(t)
     soundFrame(data, pose, (id) => ({ x: this.sprites[id].x / scale, y: this.sprites[id].y / scale }))

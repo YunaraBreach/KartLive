@@ -1,4 +1,5 @@
 import { gifts, isPower, timing, type Bonus, type Projectile, type Gift } from '../shared/items.ts'
+import { holdTime } from '../shared/road.ts'
 import { laps } from '../shared/protocol.ts'
 import type {
   CameraAction,
@@ -24,6 +25,7 @@ export class Director {
   private lastSample = 0
   private nextCut = 5
   private nextPickup = 10
+  private nextRamp = 5
   private lastView: Shot['view'] = 'chase'
   private lastId = -1
   private finalStraight = false
@@ -34,6 +36,7 @@ export class Director {
     this.lastSample = 0
     this.nextCut = 5
     this.nextPickup = 10
+    this.nextRamp = 5
     this.lastView = 'chase'
     this.lastId = -1
     this.finalStraight = false
@@ -97,6 +100,24 @@ export class Director {
       0,
       kind === 'swap' ? timing.portal + 0.65 : timing.flight + timing.freeze + 0.55,
     )
+  }
+
+  onRamp(t: number, id: number, approach: boolean) {
+    if (this.mode !== 'auto' || this.finalStraight || this.showingGift(t)) return
+    const tracking = this.shot?.id === id && this.shot.kind === 'steer'
+    const takeoff = !approach && this.shot?.id === id && this.shot.kind === 'ramp'
+    if (!tracking && !takeoff && (this.shot || t < this.nextRamp || t < this.nextCut - 1.6)) return
+    if (takeoff) this.shot = { ...this.shot!, until: t + timing.ramp + 0.5 }
+    else this.take(t, id, 'chase', 'ramp', 0, timing.ramp + (approach ? 1.4 : 0.5))
+    this.nextRamp = t + 12
+  }
+
+  onSteer(t: number, id: number, drivers: Driver[]) {
+    if (this.mode !== 'auto' || this.showingGift(t)) return
+    // A player's maneuver takes precedence over an automatic shot of a bot.
+    if (this.shot?.kind === 'ramp' && !drivers[this.shot.id]?.bot) return
+    if (this.shot?.kind === 'steer' && this.shot.id !== id && t < this.shot.since + 2) return
+    this.take(t, id, 'chase', 'steer', 0, holdTime)
   }
 
   onBonus(t: number, id: number, kind: Bonus | 'jump', manual = false) {

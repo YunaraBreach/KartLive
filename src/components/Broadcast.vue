@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { courseNames, skies } from '../../shared/courses'
+import { holdTime } from '../../shared/road'
 import { colors, laps } from '../../shared/protocol'
 import { snapshot as race, drivers, timer, connected } from '../session'
 import { carPreview } from '../game/champion'
@@ -15,6 +16,13 @@ const top = computed(
       .map((i) => drivers.value[i])
       .filter(Boolean) ?? [],
 )
+const turn = computed(() => {
+  const s = race.value,
+    id = s?.camera.shot?.id
+  if (!s || id == null || s.stage !== 'race') return
+  const input = s.steering[id]
+  if (input && s.elapsed < input.until - holdTime + 1.6) return input
+})
 const lap = computed(() => {
   const s = race.value
   return s ? Math.max(1, Math.min(laps, 1 + Math.floor(s.motion[s.order[0]][0]))) : 1
@@ -80,8 +88,7 @@ const lap = computed(() => {
           <aside v-if="race.champion !== null" class="prize">
             <img :src="carPreview()" alt="" />
             <div>
-              <b>{{ drivers[race.champion]?.name }}</b
-              ><span>Au volant de l’Aurore GT</span>
+              <b>{{ drivers[race.champion]?.name }}</b><span>Au volant de l’Aurore GT</span>
             </div>
           </aside>
         </div>
@@ -135,7 +142,14 @@ const lap = computed(() => {
         </div>
         <div class="cta">
           <i class="flag"></i>
-          <span>Tape <strong>!play</strong> pour courir</span>
+          <span v-if="turn"
+            ><strong>{{ turn.command === 'left' ? '← left' : 'right →' }}</strong> · Voie visée
+            {{ turn.target + 1 }}</span
+          >
+          <span v-else-if="race?.stage === 'race' && race.elapsed % 10 >= 4"
+            >Change de voie · <strong>left</strong> / <strong>right</strong></span
+          >
+          <span v-else>Tape <strong>!play</strong> pour courir</span>
           <i class="flag"></i>
         </div>
         <div class="ticker" v-if="race">

@@ -112,6 +112,10 @@ export class Nameplates {
     if (shot || s.camera.mode === 'auto') reserved.push({ x: 284, y: 6, w: 72, h: 77 })
     if (shot) reserved.push({ x: 6, y: 7, w: 198, h: 57 })
     if (
+      selected?.ramp ||
+      selected?.pad ||
+      shot?.kind === 'ramp' ||
+      (shot && focus != null && (!drivers[focus]?.bot || s.camera.target === drivers[focus]?.name)) ||
       s.items.swap ||
       s.items.shell ||
       (focus != null && powerAt(s.items, focus, s.elapsed)) ||

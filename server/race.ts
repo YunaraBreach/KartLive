@@ -7,9 +7,18 @@ import {
   trackFor,
   weatherGrip,
   weatherTypes,
-  world,
 } from '../shared/courses.ts'
 import type { Conditions } from '../shared/courses.ts'
+import {
+  laneAt,
+  laneOffset,
+  holdTime,
+  turnDelay,
+  footprint,
+  type Steering,
+  type Strip,
+} from '../shared/road.ts'
+import { makeRoad, crossedStrip } from './road.ts'
 import { Director } from './director.ts'
 import { RaceItems, type Kart } from './items.ts'
 import { bonusNames, giftNames, isPower, timing, type Bonus } from '../shared/items.ts'
@@ -76,6 +85,8 @@ export class Race {
   private forecast: Conditions['forecast'] = 'auto'
   private track!: ReturnType<typeof trackFor>
   private round = 0
+  private road: Strip[] = []
+  private steering: Record<number, Steering> = {}
   private champion: number | null = null
   private elapsed = 0
   private stage: Stage = 'grid'
@@ -100,7 +111,7 @@ export class Race {
   }
 
   private laneOffset(lane: number) {
-    return world.laneLimit * ((2 * lane) / (this.grid.lanes - 1) - 1)
+    return laneOffset(lane, this.grid.lanes)
   }
 
   private start(count: number) {
@@ -177,6 +188,8 @@ export class Race {
         roseReady: 0,
       }
     })
+    this.steering = {}
+    this.road = makeRoad(layout, count, this.random, this.road)
     this.notify(courseNames[layout], 'Course ' + this.round + ' • ' + skies[weather], 2)
   }
 
@@ -264,6 +277,10 @@ export class Race {
         return
       }
       const swap = input.gift === 'swap'
+      if (swap) {
+        delete this.steering[id]
+        delete this.steering[leader]
+      }
       this.focusId = swap ? id : leader
       this.focusUntil = t + 4
       this.director.onGift(t, this.focusId, input.gift)
@@ -277,6 +294,20 @@ export class Race {
 
     const { command } = input
     if (this.paused && command !== '!play' && command !== '!me') return 'La course est en pause.'
+    if (command === 'left' || command === 'right' || command === '!left' || command === '!right') {
+      if (this.stage !== 'race') return 'Attends le feu vert.'
+      const current = this.steering[id]
+      if (current && t + 1e-8 < current.until - holdTime + turnDelay) return 'Patiente un instant.'
+      const left = command.endsWith('left')
+      const target = (current?.target ?? laneAt(car.offset, this.grid.lanes)) + (left ? -1 : 1)
+      if (target < 0 || target >= this.grid.lanes) return 'Bord de piste atteint.'
+      this.steering[id] = { target, until: t + holdTime, command: left ? 'left' : 'right' }
+      this.focusId = id
+      this.focusUntil = t + holdTime
+      this.director.onSteer(t, id, this.drivers)
+      this.notify(driver.name, (left ? '← left' : 'right →') + ' · Voie ' + (target + 1), driver.color)
+      return
+    }
     const ready =
       command === '!boost'
         ? car.boostReady
@@ -349,10 +380,12 @@ export class Race {
     for (const car of this.cars) {
       // Protected karts pass through traffic. Giant-to-kart contact is
       // resolved separately after everybody has moved for this tick.
-      if (this.items.power(car.id, this.elapsed)) continue
+      if (this.steering[car.id]?.until <= this.elapsed + 1e-8) delete this.steering[car.id]
+      if (Math.abs(this.laneOffset(car.lane) - car.offset) < 1.8) car.previousLane = car.lane
+      if (this.items.power(car.id, this.elapsed) || this.items.has(car.id, 'ramp', this.elapsed))
+        continue
       lanes[car.lane].push(car)
       // Reserve both lanes while the body still crosses the painted line.
-      if (Math.abs(this.laneOffset(car.lane) - car.offset) < 1.8) car.previousLane = car.lane
       if (car.previousLane !== car.lane) lanes[car.previousLane].push(car)
     }
     const startPace = 1 + 0.22 * Math.max(0, 1 - this.elapsed / 12)
@@ -364,7 +397,10 @@ export class Race {
     for (const id of this.order) {
       const car = this.cars[id]
       const power = this.items.power(id, this.elapsed)
-      const old = car.progress
+      const old = car.progress,
+        oldOffset = car.offset
+      const flying = this.items.has(id, 'ramp', this.elapsed)
+      const input = this.steering[id]
       if (this.items.has(id, 'freeze', this.elapsed)) continue
       const jumping = this.items.has(id, 'jump', this.elapsed)
       const spinning = this.items.has(id, 'spin', this.elapsed)
@@ -393,7 +429,7 @@ export class Race {
       let blocker: Kart | undefined
       let front = 1,
         closing = 0
-      if (!power)
+      if (!power && !flying)
         for (const other of lanes[car.lane]) {
           if (other === car) continue
           const ahead = distanceAhead(old, other.progress)
@@ -404,19 +440,25 @@ export class Race {
           }
         }
       const lookAhead = gap * 1.7 + closing * 0.78
-      if (
-        !power &&
-        !jumping &&
-        !spinning &&
-        front < lookAhead &&
-        this.elapsed >= car.changeAfter &&
-        car.previousLane === car.lane
-      ) {
+      const move = input
+        ? input.target !== car.lane
+        : !power && front < lookAhead && this.elapsed >= car.changeAfter
+      if (move && !flying && !jumping && !spinning && car.previousLane === car.lane) {
+        // A chat command reserves its destination for five seconds. Try one
+        // adjacent lane at a time and wait for traffic to clear if necessary.
         const direction = id % 2 ? 1 : -1
         let best = car.lane,
-          bestSpace = front
-        for (const lane of [car.lane + direction, car.lane - direction]) {
+          bestSpace = input ? 0 : front
+        const options = input
+          ? [car.lane + Math.sign(input.target - car.lane)]
+          : [car.lane + direction, car.lane - direction]
+        for (const lane of options) {
           if (!lanes[lane]) continue
+          if (power) {
+            best = lane
+            bestSpace = 1
+            break
+          }
           let free = 1
           for (const other of lanes[lane]) {
             const ahead = distanceAhead(old, other.progress)
@@ -435,13 +477,13 @@ export class Race {
         if (best !== car.lane) {
           car.previousLane = car.lane
           car.lane = best
-          lanes[best].push(car)
+          if (!power) lanes[best].push(car)
           car.changeAfter = this.elapsed + 0.45
           front = bestSpace
           blocker = undefined
         }
       }
-      if (!power && car.previousLane !== car.lane) {
+      if (!power && !flying && car.previousLane !== car.lane) {
         for (const other of lanes[car.previousLane]) {
           if (other === car) continue
           front = Math.min(front, distanceAhead(old, other.progress))
@@ -452,6 +494,34 @@ export class Race {
       step = Math.min(step, Math.max(0, front - gap))
       car.offset += (this.laneOffset(car.lane) - car.offset) * 0.24 * grip
       car.progress += step
+      if (!jumping && !flying) {
+        const strip = crossedStrip(
+          this.road,
+          len,
+          this.grid.lanes,
+          old,
+          car.progress,
+          oldOffset,
+          car.offset,
+        )
+        if (strip && this.items.roadEffect(strip.kind, car, this.elapsed)) {
+          if (strip.kind === 'ramp') this.director.onRamp(this.elapsed, id, false)
+          if (!this.drivers[id].bot)
+            this.notify(
+              this.drivers[id].name,
+              strip.kind === 'pad' ? 'Boost au sol • 2 s' : 'Décollage !',
+              strip.kind === 'pad' ? 2 : 0,
+            )
+        }
+        // Frame the approach as well as the airborne kart.
+        for (const ramp of this.road) {
+          if (ramp.kind !== 'ramp') continue
+          const line = ramp.at - 76 / len
+          if (Math.floor(old - line) === Math.floor(car.progress - line)) continue
+          const { offset, width } = footprint(ramp, this.grid.lanes)
+          if (Math.abs(car.offset - offset) <= width / 2) this.director.onRamp(this.elapsed, id, true)
+        }
+      }
       const item = this.items.collect(car, old, this.elapsed, this.order)
       if (item === 'bomb' || item === 'missile' || item === 'invisible') this.showBonus(item, id)
       else if (item === 'jump') {
@@ -535,6 +605,8 @@ export class Race {
       paused: this.paused,
       elapsed: rounded(this.elapsed),
       remaining: rounded(this.remaining),
+      road: this.road,
+      steering: { ...this.steering },
       motion: this.cars.map((c) => [
         Math.round(c.progress * 1e6) / 1e6,
         Math.round(c.offset * 10) / 10,
