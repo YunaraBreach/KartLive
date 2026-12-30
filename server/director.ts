@@ -18,6 +18,7 @@ export class Director {
   private mode: CameraMode = 'auto'
   private target: string | null = null
   private shake = true
+  private labels: CameraState['labels'] = 'auto'
   private shot: Shot | null = null
   private ranks: number[] = []
   private lastSample = 0
@@ -44,6 +45,10 @@ export class Director {
   }
 
   set(action: CameraAction, drivers: Driver[], t: number) {
+    if (action.type === 'labels') {
+      this.labels = action.mode
+      return
+    }
     if (action.type === 'shake') {
       this.shake = action.enabled
       return
@@ -169,6 +174,6 @@ export class Director {
         }
       }
     }
-    return { mode, target, shake, shot }
+    return { mode, target, shake, shot, labels: this.labels }
   }
 }

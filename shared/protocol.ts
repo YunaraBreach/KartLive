@@ -9,9 +9,12 @@ export const snapshotInterval = 2 * tick
 export const actions = ['!play', '!me', '!boost', '!rose', '!eclair'] as const
 export type Command = (typeof actions)[number]
 
+export const labelModes = ['auto', 'all', 'off'] as const
+export type LabelMode = (typeof labelModes)[number]
 export const cameraModes = ['auto', 'wide', 'drone', 'chase'] as const
 export type CameraMode = (typeof cameraModes)[number]
 export type CameraAction =
+  | { type: 'labels'; mode: LabelMode }
   | { type: 'view'; mode: CameraMode }
   | { type: 'shake'; enabled: boolean }
   | { type: 'driver'; name: string | null }
@@ -26,6 +29,7 @@ export type Shot = {
 }
 
 export type CameraState = {
+  labels: LabelMode
   mode: CameraMode
   target: string | null
   shake: boolean
@@ -92,6 +96,8 @@ export function validControl(value: unknown): value is Control {
       return 'value' in value && (value.value === 'auto' || layouts.some((k) => k === value.value))
     case 'weather':
       return 'value' in value && (value.value === 'auto' || weatherTypes.some((k) => k === value.value))
+    case 'labels':
+      return 'mode' in value && labelModes.some((mode) => mode === value.mode)
     case 'view':
       return 'mode' in value && cameraModes.some((mode) => mode === value.mode)
     case 'driver':

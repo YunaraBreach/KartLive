@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { cameraModes } from '../../shared/protocol'
+import { cameraModes, labelModes } from '../../shared/protocol'
 import { drivers, send, snapshot } from '../session'
 
 const camera = computed(() => snapshot.value?.camera)
+const names = {
+  auto: ['Adaptatif', 'Évite les superpositions et privilégie le pilote suivi et les joueurs inscrits'],
+  all: ['Tous', 'Affiche les pseudos de tous les karts à l’écran, même s’ils se chevauchent'],
+  off: ['Aucun', 'Masque les pseudos sur la piste'],
+}
 const views = {
   auto: ['Auto', 'Suis le peloton et les moments forts', 'M2 5h20v14H2z M6 2v6m12-6v6M9 10l5 2-5 3z'],
   wide: ['Circuit', 'Garde toute la piste à l’écran', 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6 M8 12h8'],
@@ -65,6 +70,20 @@ function pick(event: Event) {
           {{ p.name }}{{ p.bot ? ' · Bot' : '' }}
         </option>
       </select>
+    </div>
+    <div class="target names" role="group" aria-label="Pseudos">
+      <span>Pseudos</span>
+      <div>
+        <button
+          v-for="mode in labelModes"
+          :key="mode"
+          :aria-pressed="camera?.labels === mode"
+          :title="names[mode][1]"
+          @click="send({ type: 'labels', mode })"
+        >
+          {{ names[mode][0] }}
+        </button>
+      </div>
     </div>
   </section>
 </template>
@@ -138,6 +157,29 @@ h2 {
   height: 19px;
   color: #b9abd5;
 }
+.names {
+  margin-top: 9px;
+}
+.names div {
+  display: flex;
+  width: 75%;
+  padding: 3px;
+  background: #100f23;
+  border-radius: 9px;
+}
+.names button {
+  flex: 1;
+  background: transparent;
+  padding: 7px 3px;
+  font-size: 13px;
+  border: 0;
+  color: #bdb2df;
+  white-space: nowrap;
+}
+.names button:hover {
+  background: #302954;
+}
+.names button[aria-pressed='true'],
 .modes button[aria-pressed='true'] {
   background: #6036bd;
   border-color: #a488f2;

@@ -180,6 +180,7 @@ export class Race {
         this.notify('Météo', skies[weather], 6)
         return
       }
+      case 'labels':
       case 'view':
       case 'shake':
       case 'driver':

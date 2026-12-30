@@ -68,6 +68,9 @@ test(
     const steady = frame(output, (s) => !s.camera.shake)
     admin.emit('control', { type: 'shake', enabled: false }, () => {})
     await steady
+    const names = frame(output, (s) => s.camera.labels === 'all')
+    admin.emit('control', { type: 'labels', mode: 'all' }, () => {})
+    assert.equal((await names).camera.target, 'Cam')
     output.disconnect()
     const frozen = frame(admin, (s) => s.paused)
     admin.emit('control', { type: 'pause' }, () => {})

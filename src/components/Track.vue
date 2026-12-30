@@ -2,12 +2,14 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { courseNames } from '../../shared/courses'
 import { snapshot } from '../session'
+import WeatherLayer from './WeatherLayer.vue'
 import { mountGame } from '../game/PixelCity'
 
 const container = ref<HTMLDivElement>()
+const names = ref<HTMLCanvasElement>()
 let game: ReturnType<typeof mountGame>
 onMounted(() => {
-  game = mountGame(container.value!)
+  game = mountGame(container.value!, names.value!)
 })
 onUnmounted(() => game?.destroy(true))
 </script>
@@ -21,4 +23,26 @@ onUnmounted(() => game?.destroy(true))
       snapshot ? 'Course sur le circuit ' + courseNames[snapshot.course.layout] : 'Course de karts'
     "
   ></div>
+  <WeatherLayer v-if="snapshot" />
+  <canvas ref="names" class="nameplates" width="1080" height="1212" aria-hidden="true"></canvas>
 </template>
+<style scoped>
+.track {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 360/404;
+}
+.track :deep(canvas) {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  image-rendering: pixelated;
+}
+.nameplates {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+</style>

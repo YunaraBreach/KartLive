@@ -7,7 +7,8 @@ import { itemArt } from './itemArt'
 import { kartFX, projectile } from './itemFX'
 import { crate, kart, trail } from './art'
 import { city, bleed } from './city'
-import { CameraRig, fullZoom, packId } from './camera'
+import { CameraRig, packId } from './camera'
+import { Nameplates } from './nameplates'
 import { Effects } from './effects'
 import { gridFor, trackFor, world, type Layout } from '../../shared/courses'
 
@@ -24,7 +25,9 @@ class PixelCity extends Phaser.Scene {
   private floor!: Phaser.GameObjects.Graphics
   private air!: Phaser.GameObjects.Graphics
   private pointer!: Phaser.GameObjects.Graphics
-  private label!: Phaser.GameObjects.Text
+  constructor(private readonly names: Nameplates) {
+    super('PixelCity')
+  }
   private before?: Snapshot
   private latest?: Snapshot
   private received = 0
@@ -63,15 +66,6 @@ class PixelCity extends Phaser.Scene {
     this.air = this.add.graphics().setScale(scale).setDepth(4.5)
     this.effects = new Effects(this.floor, this.air)
     this.pointer = this.add.graphics().setDepth(5)
-    this.label = this.add
-      .text(0, 0, '', {
-        fontFamily: 'monospace',
-        fontStyle: 'bold',
-        fontSize: '30px',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5)
-      .setDepth(6)
     this.cameras.main.setRoundPixels(false)
   }
 
@@ -115,21 +109,6 @@ class PixelCity extends Phaser.Scene {
       .strokeCircle(x, y, radius)
       .lineStyle(4 / zoom, color)
       .strokeCircle(x, y, radius)
-    if (zoom > fullZoom + 0.01) return
-    this.label
-      .setScale(1 / zoom)
-      .setText(driver.name)
-      .setVisible(true)
-    const width = (this.label.width + 34) / zoom
-    const tx = Phaser.Math.Clamp(x, width / 2 + 5, world.width * scale - width / 2 - 5)
-    const ty = y + ((y > (55 * scale) / zoom ? -1 : 1) * 29 * scale) / zoom
-    this.label.setPosition(tx, ty)
-    this.pointer
-      .lineStyle(4 / zoom, color)
-      .lineBetween(x, y + Math.sign(ty - y) * radius, tx, ty)
-      .fillStyle(0x100c27)
-      .fillRoundedRect(tx - width / 2, ty - 23 / zoom, width, 46 / zoom, 9 / zoom)
-      .strokeRoundedRect(tx - width / 2, ty - 23 / zoom, width, 46 / zoom, 9 / zoom)
   }
 
   update(now: number, delta: number) {
@@ -149,6 +128,7 @@ class PixelCity extends Phaser.Scene {
         data.elapsed < previous.elapsed ||
         data.elapsed - previous.elapsed > 0.32
       if (reset) {
+        this.names.reset()
         this.effects.reset()
         this.rig.reset()
       }
@@ -219,7 +199,6 @@ class PixelCity extends Phaser.Scene {
         .setRotation(-pose.rotation)
     }
     this.pointer.clear()
-    this.label.setVisible(false)
     this.sprites.forEach((car, i) => {
       const tail = this.streaks[i]
       if (i >= count) {
@@ -265,14 +244,22 @@ class PixelCity extends Phaser.Scene {
       if (focus) this.mark(i, x, y, t, pose.zoom, !!shot)
     })
     this.effects.end(t)
+    this.names.draw(
+      data,
+      drivers.value,
+      pose,
+      this.sprites,
+      [...this.pickups, this.shell, this.crown],
+      now,
+    )
   }
 }
 
-export function mountGame(parent: HTMLElement) {
+export function mountGame(parent: HTMLElement, names: HTMLCanvasElement) {
   return new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
-    scene: PixelCity,
+    scene: new PixelCity(new Nameplates(names, scale)),
     width: 360 * scale,
     height: 404 * scale,
     backgroundColor: '#171129',

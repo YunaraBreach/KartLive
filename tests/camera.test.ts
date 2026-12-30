@@ -129,6 +129,7 @@ test('le drone reste stable sans secousses et le suivi revient au centre sans d�
     mode: 'drone',
     target: null,
     shake: false,
+    labels: 'auto',
     shot: { id: 0, view: 'drone', kind: 'manual', since: 0, until: null, gain: 0 },
   }
   const frame = (i: number, dt = 1 / 60) => rig.update(camera, pose, i / 60, dt, 100)
@@ -154,6 +155,7 @@ test('poursuite : la caméra tourne au plus court et conserve son sujet dans les
     mode: 'chase',
     target: 'Cam',
     shake: true,
+    labels: 'auto',
     shot: { id: 0, view: 'chase', kind: 'manual', since: 0, until: null, gain: 0 },
   }
   let previous = 0
@@ -175,7 +177,7 @@ test('poursuite : la caméra tourne au plus court et conserve son sujet dans les
 
 test('auto se rapproche du groupe entre les plans et Circuit cadre les quatre tracés', () => {
   const rig = new CameraRig()
-  const state: CameraState = { mode: 'auto', shot: null, shake: true, target: null }
+  const state: CameraState = { mode: 'auto', shot: null, shake: true, target: null, labels: 'auto' }
   const subject = { x: 120, y: 404, angle: 0, boosted: false }
   const frame = (i: number) => rig.update(state, subject, i / 60, 1 / 60, 200)
   for (let i = 0; i < 120; i++) frame(i)

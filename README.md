@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.4.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.4.1 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.3.0 à la v0.4.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.4.0 à la v0.4.1, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Choisir un pseudo, puis **Rejoindre**. Le nouveau pilote reprend un kart automatique avec sa position actuelle. **Cam** est déjà inscrit.
@@ -21,6 +21,18 @@ Pour passer de la v0.3.0 à la v0.4.0, arrêter le serveur avec Ctrl+C, récupé
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Pseudos au-dessus des karts · v0.4.1
+
+Dans **Caméra → Pseudos**, change l’affichage pendant la course. Le choix s’applique à la régie et à la diffusion. Il reste actif pendant les relances jusqu’à l’arrêt du serveur.
+
+| Réglage | Affichage sur la piste |
+| --- | --- |
+| **Adaptatif** (par défaut) | Les pseudos qui se chevaucheraient disparaissent temporairement. Priorité au pilote suivi, aux inscrits puis au leader. |
+| **Tous** | Chaque kart à l’écran porte son pseudo. Les noms peuvent se recouvrir dans les groupes serrés. |
+| **Aucun** | Les étiquettes disparaissent. Le cercle de suivi, le classement et la mini-carte restent disponibles. |
+
+Les pseudos restent horizontaux en virage. Une pointe colorée indique le kart et un liseré met le pilote suivi en évidence. Au bord supérieur, le pseudo passe sous le kart. Pour comparer, essaie **Tous** puis **Adaptatif** avec 200 karts en vue **Circuit**, puis suis **Cam** en **Poursuite**.
 
 ## Objets, cadeaux et collisions · v0.4.0
 
@@ -107,6 +119,7 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `src/game/` contient la scène Phaser, les décors et les sprites dessinés en code.
 - `shared/courses.ts` décrit les tracés, la météo et la grille. Le serveur, les karts, le fond de piste et la mini-carte utilisent les mêmes coordonnées.
 - `server/director.ts` choisit les temps forts pour tous les écrans. `src/game/camera.ts` calcule le cadrage et les transitions.
+- `src/game/nameplates.ts` projette les karts à l’écran et place les pseudos en tenant compte des autres karts, des objets et de la mini-carte.
 - `shared/items.ts` définit les emplacements et les durées. `server/items.ts` résout les contacts, les ramassages et les cadeaux.
 - `src/game/itemArt.ts` et `src/game/itemFX.ts` dessinent les objets et animent les effets à partir des états du serveur.
 - `server/race.ts` gère les manches, les trajectoires et le classement à 30 pas par seconde.

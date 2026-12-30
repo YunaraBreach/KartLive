@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { courseNames, skies } from '../../shared/courses'
-import WeatherLayer from './WeatherLayer.vue'
 import { colors, laps } from '../../shared/protocol'
 import { snapshot as race, drivers, timer, connected } from '../session'
 import Track from './Track.vue'
@@ -63,7 +62,6 @@ const lap = computed(() => {
       </div>
       <div class="playfield">
         <Track />
-        <WeatherLayer v-if="race" />
         <template v-if="connected && race?.stage === 'race' && !race.paused">
           <ShotOverlay />
           <ItemBanner />
@@ -248,17 +246,10 @@ const lap = computed(() => {
   border-radius: 1cqw;
   color: #e3dafb;
 }
-.playfield,
-.track {
+.playfield {
   position: relative;
   width: 100%;
   aspect-ratio: 360/404;
-}
-.track :deep(canvas) {
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-  image-rendering: pixelated;
 }
 .cover,
 .lightning {
