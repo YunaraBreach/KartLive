@@ -1,10 +1,18 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import type { ClientEvents, Control, Driver, ServerEvents, Snapshot } from '../shared/protocol'
+import { maxDrivers } from '../shared/protocol'
 
 export const drivers = shallowRef<Driver[]>([])
 export const snapshot = shallowRef<Snapshot>()
+export const joined = computed(() => drivers.value.filter((d) => !d.bot))
+export const full = computed(() => {
+  const race = snapshot.value
+  if (!race) return false
+  const limit = race.density === 'live' ? maxDrivers : race.density
+  return joined.value.length + race.waiting.length >= limit
+})
 export const connected = ref(false)
 export const error = ref('')
 const socket: Socket<ServerEvents, ClientEvents> = io({ transports: ['websocket'] })

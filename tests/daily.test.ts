@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DailyWins } from '../server/daily'
@@ -54,6 +54,26 @@ test('un joueur inscrit sous le pseudo d’un bot ne reprend pas ses victoires',
       [false, 1],
     ],
   )
+})
+
+test('les anciens scores des bots Live suivent leur nouveau pseudo sans toucher aux homonymes', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'kartlive-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const file = join(root, 'daily.json')
+  const open = () => openDailyWins(file, () => Date.parse('2026-12-30T12:00:00Z'))
+  const entries = [
+    { name: 'Nox', bot: true, wins: 4 },
+    { name: 'Nox', bot: false, wins: 3 },
+    { name: 'Nox1', bot: true, wins: 2 },
+  ]
+  writeFileSync(file, JSON.stringify({ day: '2026-12-30', entries, global: entries }))
+  const board = open()
+  const renamed = [{ name: 'nox_7', bot: true, wins: 4 }, ...entries.slice(1)]
+  assert.deepEqual(board.leaders(), renamed)
+  assert.deepEqual(board.overall(), renamed)
+  assert.equal(board.award(driver('nox_7', true)), 5)
+  assert.deepEqual(open().overall(), board.overall())
+  assert.deepEqual(open().leaders(), board.leaders())
 })
 
 test('le fichier conserve tous les scores entre deux démarrages, y compris hors du top 3', (t) => {

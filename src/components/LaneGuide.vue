@@ -9,7 +9,7 @@ const view = computed(() => {
   const s = snapshot.value
   const motion = s?.motion[props.id]
   if (!s || !motion) return
-  const lanes = gridFor(s.motion.length).lanes
+  const lanes = gridFor(s.starters).lanes
   const current = laneAt(motion[1], lanes)
   const steering = s.steering[props.id]
   const target = steering?.target ?? current

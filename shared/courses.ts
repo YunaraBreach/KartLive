@@ -6,7 +6,7 @@ const grids = {
   large: { lanes: 11, span: 0.77, clearance: 17, kartScale: 0.6 },
 }
 export function gridFor(count: number) {
-  return count === 30 ? grids.small : count === 100 ? grids.medium : grids.large
+  return count <= 30 ? grids.small : count <= 100 ? grids.medium : grids.large
 }
 
 export const courseNames = {

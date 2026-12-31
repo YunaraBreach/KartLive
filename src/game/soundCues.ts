@@ -28,7 +28,7 @@ function changes(before: Snapshot, s: Snapshot) {
     if (
       s.motion[id][2] === 1 &&
       current.active[id]?.pad === old.active[id]?.pad &&
-      (before.motion[id][2] !== 1 ||
+      (before.motion[id]?.[2] !== 1 ||
         (shot?.kind === 'turbo' && shot.id === id && shot.since !== before.camera.shot?.since))
     )
       events.push({ kind: 'boost', id })
@@ -114,7 +114,7 @@ export class SoundCues {
     if (
       !before ||
       before.round !== s.round ||
-      before.motion.length !== s.motion.length ||
+      before.motion.length > s.motion.length ||
       before.stage !== 'race' ||
       s.stage !== 'race' ||
       s.paused ||

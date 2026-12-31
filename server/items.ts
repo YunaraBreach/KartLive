@@ -44,6 +44,7 @@ const turboRotation = [true, false, true, false, true]
 export class RaceItems {
   // The grid has a short safe launch. Hide objects until they can be hit.
   private ready: number[]
+  private readonly kartScale: number
   private readonly rules
   private nextShot = 0
 
@@ -52,6 +53,7 @@ export class RaceItems {
     count = 100,
     round = 1,
   ) {
+    this.kartScale = gridFor(count).kartScale
     this.rules = bonusRules(count)
     let turbo = round - 1
     this.ready = boxes.map(([, , kind, group]) => {
@@ -178,7 +180,7 @@ export class RaceItems {
       if (power?.kind !== 'giant' || this.has(id, 'ramp', t)) continue
       const origin = before[id],
         end = after[id]
-      const extent = gridFor(cars.length).kartScale * (1 + giantScale(t - power.at))
+      const extent = this.kartScale * (1 + giantScale(t - power.at))
       // Sweep relative motion in the kart's own axes. A front bumper reaches
       // farther than a side pod, including in turns and across the finish line.
       const c = Math.cos(end.angle),
@@ -228,6 +230,7 @@ export class RaceItems {
           before,
           after,
           (id) => immune(id) || (s.kind === 'bomb' && this.has(id, 'ramp', t)),
+          this.kartScale,
         )
         for (let i = s.dodges.length; i < next.dodges.length; i++)
           this.apply(next.dodges[i], { dodge: t + timing.dodge })

@@ -177,7 +177,7 @@ test('la r√©gie simule un ramassage, sans tir via le chat, pause et relance coh√
   assert.ok(race.control(fire))
   for (let i = 0; i < 115; i++) race.step()
   assert.ok(race.control({ ...fire, kind: 'swap' }))
-  assert.ok(race.control({ ...fire, name: 'Nox' }))
+  assert.ok(race.control({ ...fire, name: race.drivers.find((d) => d.bot)!.name }))
   assert.ok(race.control({ type: 'chat', command: '!bomb', name: 'Cam' }))
   assert.equal(race.control(fire), undefined)
   assert.ok(race.control(fire))

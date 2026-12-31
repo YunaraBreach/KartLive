@@ -163,7 +163,7 @@ export class Director {
       this.take(t, leader, 'drone', 'lead')
       return
     }
-    const gain = (id: number) => previous[id] - this.ranks[id]
+    const gain = (id: number) => (previous[id] ?? this.ranks[id]) - this.ranks[id]
     const candidates = order.filter((id) => id !== this.lastId)
     const mover = candidates.reduce((a, b) => (gain(b) > gain(a) ? b : a))
     const boost = candidates.find((id) => cars[id].turboUntil > t + 0.65 && cars[id].slowUntil <= t)

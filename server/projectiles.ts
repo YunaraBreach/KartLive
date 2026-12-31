@@ -73,6 +73,7 @@ export function advanceShot(
   before: Point[],
   after: Point[],
   immune: (id: number) => boolean,
+  kartScale = gridFor(after.length).kartScale,
 ) {
   if (shot.end || t <= shot.at) return shot
   const { source, target, at } = shot
@@ -96,7 +97,7 @@ export function advanceShot(
   const limit = Math.min(wall, 1)
   next.x += dx * limit
   next.y += dy * limit
-  const r = radius + 8 * gridFor(after.length).kartScale
+  const r = radius + 8 * kartScale
   for (let id = 0; id < after.length; id++) {
     if (id === source || (target !== null && id !== target) || shot.hits.includes(id)) continue
     if (!contact(shot, dx, dy, before[id], after[id], r, limit)) continue

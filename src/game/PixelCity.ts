@@ -136,7 +136,7 @@ class PixelCity extends Phaser.Scene {
         previous.round !== data.round ||
         previous.course.layout !== data.course.layout ||
         (data.items.swap !== null && data.items.swap.at !== previous.items.swap?.at) ||
-        previous.motion.length !== data.motion.length ||
+        previous.motion.length > data.motion.length ||
         data.elapsed < previous.elapsed ||
         data.elapsed - previous.elapsed > 0.32
       if (reset) {
@@ -157,7 +157,7 @@ class PixelCity extends Phaser.Scene {
     const t = mix(this.before!.elapsed, data.elapsed, blend)
     const motion = (id: number) => {
       const [p, offset, fx] = data.motion[id]
-      const prev = this.before!.motion[id]
+      const prev = this.before!.motion[id] ?? data.motion[id]
       const progress = mix(prev[0], p, blend)
       const lane = mix(prev[1], offset, blend)
       return { ...locate(progress, lane), lane, progress, boosted: fx === 1 }
@@ -191,15 +191,16 @@ class PixelCity extends Phaser.Scene {
             subject(),
             t,
             data.paused ? 0 : Math.min(0.1, delta / 1000),
-            count,
+            data.starters,
           )
     const cam = this.cameras.main
     cam
       .setZoom(pose.zoom)
       .setRotation(pose.rotation)
       .centerOn(pose.x * scale, pose.y * scale)
-    this.road.draw(data.round, data.road, gridFor(count).lanes, track, t)
-    const size = gridFor(count).kartScale
+    const grid = gridFor(data.starters)
+    this.road.draw(data.round, data.road, grid.lanes, track, t)
+    const size = grid.kartScale
     while (this.sprites.length < count) {
       this.streaks.push(this.add.image(0, 0, 'trail0').setOrigin(1, 0.5).setDepth(2))
       this.sprites.push(this.add.image(0, 0, 'kart0-0').setDepth(3))

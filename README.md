@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.10.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.10.1 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,14 +13,33 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.9.0 à la v0.10.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.10.0 à la v0.10.1, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
-2. Choisir un pseudo, puis **Rejoindre**. Le nouveau pilote reprend un kart automatique avec sa position actuelle. **Cam** est déjà inscrit.
+2. Dans **Simuler le chat**, garder le pseudo proposé **Cam** ou en choisir un autre, puis cliquer sur **Rejoindre**. Le compteur passe de 30 à 29 bots.
 3. Utiliser **Repérer** pour suivre ce kart ou **Rose** pour lui offrir cinq secondes de turbo simulé.
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Grille Live · v0.10.1
+
+La régie démarre en **Live** avec 30 bots et aucun joueur inscrit. Le compteur indique séparément les joueurs, les bots et le total de karts. Pour simuler une arrivée, utilise **Rejoindre** ou tape `!play` sous un nouveau pseudo. Ouvrir la diffusion ou la régie ne crée aucun pilote.
+
+| Joueurs inscrits | Bots en piste | Karts en piste |
+| --- | --- | --- |
+| 0 | 30 | 30 |
+| 12 | 18 | 30 |
+| 30 | 0 | 30 |
+| 31 à 200 | 0 | Un par joueur |
+
+- Chaque nouveau joueur prend le volant d’un bot et garde sa position, sa vitesse et ses effets en cours. Un deuxième `!play` avec le même pseudo, même écrit en majuscules, retrouve le même kart.
+- À partir du 31ᵉ joueur, chaque inscription ajoute un kart en fond de peloton sans relancer la manche. Les voies et les objets restent ceux du départ jusqu’à la course suivante. À 200 joueurs, la grille est complète.
+- Pendant les sept secondes du podium, `!play` réserve une place pour la prochaine grille. Les résultats restent affichés au nom des pilotes qui ont terminé la course.
+- Les bots peuvent gagner, monter sur le podium et figurer dans les classements du jour et général. Un petit robot les identifie dans les deux classements. Les 30 pseudos fictifs sont définis dans [server/bots.ts](server/bots.ts). Leurs victoires précédentes suivent leur nouveau pseudo. Un joueur homonyme conserve ses propres scores et récompenses.
+- Les inscriptions restent actives d’une manche à l’autre. Ce mode prépare le futur live dans le simulateur local. Les arrivées et les départs de spectateurs TikTok ne sont pas encore détectés.
+
+Les boutons **30**, **100** et **200** servent aux essais à effectif fixe. Les bots y remplissent toutes les places libres, avec **Cam** comme pilote de démonstration si personne ne participe. Revenir sur **Live** retire le pilote de démonstration et rétablit la limite de 30 bots.
 
 ## Classement général et podium · v0.10.0
 
@@ -79,7 +98,7 @@ Pour laisser plus de place aux changements de voie, chaque manche propose **9 ou
 
 ## Rampes et changements de voie · v0.8.0
 
-Pour un premier essai, sélectionne **Cam** dans **Caméra → Suivre**, puis **Poursuite**. Après le feu vert, ouvre **Simuler le chat** et garde le pseudo **Cam**. Les deux boutons fléchés et le champ de chat font la même chose. Tu peux aussi rejoindre la course sous un autre pseudo.
+Pour un premier essai, rejoins la course sous le pseudo **Cam**. Dans **Caméra → Suivre**, sélectionne **Cam** et active **Poursuite**. Après le feu vert, ouvre **Simuler le chat** et garde le même pseudo. Les deux boutons fléchés et le champ de chat font la même chose. Tu peux aussi rejoindre la course sous un autre pseudo.
 
 - Les **cinq bandes orange et rose** couvrent chacune deux voies. Les flèches défilent dans le sens de la course. Passe dessus pour obtenir **2 s de turbo**. Les bandes restent disponibles pour tout le peloton. Le serveur tire leurs positions au sort à chaque nouvelle manche, même sur le même circuit. Elles restent fixes pendant toute la manche.
 - Les **deux rampes turquoise** couvrent chacune trois voies. Au bout de la rampe, le kart décolle pendant **2,2 s**. Son ombre suit sa trajectoire. Il passe au-dessus du trafic et des objets au sol, puis rebondit à l’atterrissage.
@@ -132,12 +151,12 @@ Les trois nouveaux bonus se ramassent et se déclenchent automatiquement pour le
 
 Un impact provoque une explosion et un tête-à-queue de 0,8 s avec perte de vitesse. Le tireur est épargné. Le bouclier classique conserve son rôle contre les caisses pièges et le missile du leader. En mode **Auto**, la caméra cadre certains tirs, suit la bombe et affiche le nombre de karts touchés. Les vues manuelles gardent leur cadrage.
 
-Le nombre d’emplacements et le délai de retour dépendent de la grille, bots compris. Ces trois bonus s’ajoutent aux 21 ou 22 autres objets disponibles par manche. Les missiles et les bombes apparaissent trois secondes après le départ.
+Le nombre d’emplacements et le délai de retour dépendent de l’effectif à la création de la grille, bots compris. Ces trois bonus s’ajoutent aux 21 ou 22 autres objets disponibles par manche. Les missiles et les bombes apparaissent trois secondes après le départ.
 
 | Karts | Missiles | Bombes | Invisibilités | Retour après ramassage |
 | --- | --- | --- | --- | --- |
-| 30 | 2 | 2 | 2 | 8 s |
-| 100 | 3 | 3 | 3 | 7 s |
+| 30 à 99 | 2 | 2 | 2 | 8 s |
+| 100 à 199 | 3 | 3 | 3 | 7 s |
 | 200 | 4 | 4 | 4 | 6 s |
 
 ## Pseudos au-dessus des karts · v0.4.1
@@ -211,10 +230,10 @@ Les karts standard ont trois carrosseries, des phares et des traînées colorée
 
 ## Règles du prototype
 
-- Quatre circuits, 30, 100 ou 200 karts et 27 à 34 objets par tracé, dont 9 ou 10 turbos, plus cinq bandes de boost et deux rampes. Les bots complètent la grille. Les positions de départ sont tirées au sort.
+- Quatre circuits, de 30 à 200 karts et 27 à 34 objets par tracé, dont 9 ou 10 turbos, plus cinq bandes de boost et deux rampes. Les positions de départ sont tirées au sort.
 - Les pilotes anticipent les karts plus lents, vérifient les distances devant et derrière, puis réservent les deux voies pendant un dépassement. La distance de sécurité tient compte du rayon des virages.
 - La course se termine quand le premier pilote boucle le nombre de tours affiché. Le podium reprend les trois premiers du classement à cet instant. La prochaine grille apparaît sept secondes après le podium.
-- Un changement d’effectif relance la manche. Si la grille rétrécit, les pilotes humains du podium gardent la priorité, puis les premiers inscrits complètent la grille.
+- Choisir une autre grille dans la régie relance la manche. Si la grille rétrécit, les pilotes humains du podium gardent la priorité, puis les premiers inscrits complètent la grille.
 - La course et les inscriptions restent en mémoire dans le processus Node. Les deux classements sont sauvegardés. La simulation se fige lorsqu’il n’y a plus de client connecté. Fermer puis relancer le serveur efface les inscriptions.
 
 ### Commandes de la régie
@@ -223,7 +242,7 @@ Choisir le pseudo qui émet la commande, puis utiliser le champ de chat ou les b
 
 | Commande | Effet |
 | --- | --- |
-| `!play` | Remplacer un bot disponible ou retrouver son kart |
+| `!play` | Rejoindre la course, retrouver son kart ou réserver sa place pendant le podium en mode Live |
 | `left` ou `!left` | Viser la voie à gauche du pilote |
 | `right` ou `!right` | Viser la voie à droite du pilote |
 | `!me` | Repérer le kart et déclencher un plan drone en mode Auto, toutes les 7 s par pilote |

@@ -7,7 +7,7 @@ import { drivers, send, snapshot } from '../session'
 
 const props = defineProps<{ id: number; name: string }>()
 const leader = computed(() => drivers.value[snapshot.value?.order[0] ?? -1]?.name)
-const rules = computed(() => bonusRules(drivers.value.length))
+const rules = computed(() => bonusRules(snapshot.value?.starters ?? 0))
 const help = {
   missile: 'Vise le pilote juste devant et peut heurter un mur.',
   bomb: 'Traverse le peloton en ligne droite jusqu’au premier mur.',

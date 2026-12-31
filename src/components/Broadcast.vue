@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { courseNames, skies } from '../../shared/courses'
 import { holdTime } from '../../shared/road'
 import { colors, laps } from '../../shared/protocol'
-import { snapshot as race, drivers, connected } from '../session'
+import { snapshot as race, drivers, connected, full } from '../session'
 import { preview } from '../game/garage'
 import { models, skinFor } from '../../shared/prestige'
 import Results from './Results.vue'
@@ -145,6 +145,10 @@ const lap = computed(() => {
           <span v-else-if="race?.stage === 'race' && race.elapsed % 10 >= 4"
             >Change de voie · <strong>left</strong> / <strong>right</strong></span
           >
+          <span v-else-if="full">Grille complète</span>
+          <span v-else-if="race?.stage === 'podium' && race.density === 'live'">
+            <strong>!play</strong> pour la prochaine course
+          </span>
           <span v-else>Tape <strong>!play</strong> pour courir</span>
           <i class="flag"></i>
         </div>

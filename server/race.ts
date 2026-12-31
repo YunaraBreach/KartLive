@@ -9,7 +9,14 @@ import {
   weatherTypes,
 } from '../shared/courses.ts'
 import type { Conditions } from '../shared/courses.ts'
-import { laneAt, laneOffset, holdTime, turnDelay, type Steering, type Strip } from '../shared/road.ts'
+import {
+  laneAt,
+  laneOffset,
+  holdTime,
+  turnDelay,
+  type Steering,
+  type Strip,
+} from '../shared/road.ts'
 import { makeRoad, crossedStrip } from './road.ts'
 import {
   catalog,
@@ -21,50 +28,21 @@ import {
   type Specials,
 } from '../shared/gifts.ts'
 import { sameDriver, skinFor, models, type Welcome } from '../shared/prestige.ts'
+import { bot } from './bots.ts'
 import { DailyWins } from './daily.ts'
 import { Director } from './director.ts'
 import { RaceItems, type Kart } from './items.ts'
 import { bonusNames, giftNames, isPower, timing, type Bonus } from '../shared/items.ts'
-import { initialMix, laps, tick, validControl } from '../shared/protocol.ts'
-import type { Activity, Density, Driver, Snapshot, Stage } from '../shared/protocol.ts'
-
-const handles = [
-  'Nox',
-  'Mimi',
-  'Sora',
-  'Axel',
-  'Mochi',
-  'Yuki',
-  'Maxou',
-  'Kyo',
-  'Zoé',
-  'Nova',
-  'Luna',
-  'Sky',
-  'Jade',
-  'Iris',
-  'Jin',
-  'Lou',
-  'Milo',
-  'Tao',
-  'Riko',
-  'Kira',
-  'Zig',
-  'Lola',
-  'Romy',
-  'Nina',
-  'Lynx',
-  'Noa',
-  'Vic',
-  'Koi',
-  'Fox',
-  'Pixel',
-]
-
-function bot(index: number): Driver {
-  const name = handles[index % handles.length] + (Math.floor(index / handles.length) || '')
-  return { name, bot: true, color: 1 + ((index * 7) % 9) }
-}
+import {
+  colors,
+  initialMix,
+  laps,
+  liveBotLimit,
+  maxDrivers,
+  tick,
+  validControl,
+} from '../shared/protocol.ts'
+import type { Activity, GridMode, Driver, Snapshot, Stage } from '../shared/protocol.ts'
 
 // A car one lap ahead still occupies the same piece of asphalt.
 function distanceAhead(progress: number, other: number) {
@@ -74,6 +52,18 @@ function distanceAhead(progress: number, other: number) {
 
 const rounded = (t: number) => Math.round(t * 1000) / 1000
 
+// Use the matching bot first, then spare the podium drivers while other bots remain.
+function seat(roster: Driver[], name: string, prizes: (Driver | undefined)[], limit: number) {
+  let id = roster.findIndex((d) => d.name.toLowerCase() === name.toLowerCase())
+  if (id >= 0 && !roster[id].bot) return id
+  if (id < 0) id = roster.findIndex((d) => d.bot && !prizes.includes(d))
+  if (id < 0) id = roster.findIndex((d) => d.bot)
+  if (id < 0) id = roster.length
+  if (id >= limit) return -1
+  roster[id] = { name, bot: false, color: roster[id]?.color ?? id % colors.length }
+  return id
+}
+
 export class Race {
   drivers: Driver[] = []
   private sound = { ...initialMix }
@@ -82,7 +72,10 @@ export class Race {
   private order: number[] = []
   private activity: Activity[] = []
   private eventId = 0
-  private grid = gridFor(100)
+  private readonly demoPilot = { name: 'Cam', bot: false, color: 0 }
+  private waiting: string[] = []
+  private starters = 0
+  private grid = gridFor(liveBotLimit)
   private course!: Conditions
   private preset: Conditions['preset'] = 'auto'
   private forecast: Conditions['forecast'] = 'auto'
@@ -127,11 +120,11 @@ export class Race {
   private nextEvent = 0
 
   constructor(
-    count: Density = 100,
+    private density: GridMode = 'live',
     private random = Math.random,
     private daily = new DailyWins(),
   ) {
-    this.start(count)
+    this.start()
   }
 
   private notify(sender: string, message: string, color = 0) {
@@ -143,20 +136,24 @@ export class Race {
     return laneOffset(lane, this.grid.lanes)
   }
 
-  private start(count: number) {
-    // A restart in the middle of a race is not a win. Changes on the
-    // starting grid may reorder the roster before the next green light.
-    const prev =
-      this.stage === 'podium' ? this.order.slice(0, 3) : this.stage === 'grid' ? this.podium : []
-    const prizes = prev.map((id) => (id == null ? undefined : this.drivers[id]))
-    const racers = this.drivers.filter((d) => !d.bot).slice(0, count)
+  private nextRoster(mode: GridMode, prizes: (Driver | undefined)[]) {
+    // Apply podium signups only after recording the finishers, before sizing the new grid.
+    const roster = this.drivers.slice()
+    for (const name of this.waiting) seat(roster, name, prizes, maxDrivers)
+    if (mode === 'live' && this.density === 'live' && roster.length) return roster
+
+    const live = mode === 'live'
+    const players = roster.filter((d) => !d.bot && (!live || d !== this.demoPilot))
+    const count = live ? Math.max(liveBotLimit, players.length) : mode
+    const racers = players.slice(0, count)
     let tail = count - 1
     for (const pilot of prizes) {
-      if (!pilot || pilot.bot || racers.includes(pilot)) continue
+      if (!pilot || pilot.bot || racers.includes(pilot) || (live && pilot === this.demoPilot))
+        continue
       while (tail >= 0 && prizes.includes(racers[tail])) tail--
       racers[tail--] = pilot
     }
-    if (!racers.length) racers.push({ name: 'Cam', bot: false, color: 0 })
+    if (!live && !racers.length) racers.push(this.demoPilot)
     // Keep joined names unique even when they match a generated nickname.
     const taken = new Set(racers.map((d) => d.name.toLowerCase()))
     for (let i = 0; racers.length < count; i++) {
@@ -165,11 +162,31 @@ export class Race {
     }
     tail = racers.length - 1
     for (const pilot of prizes) {
-      if (!pilot?.bot || racers.some((d) => sameDriver(d, pilot))) continue
-      while (tail >= 0 && (!racers[tail].bot || prizes.some((p) => p && sameDriver(p, racers[tail]))))
+      if (
+        live ||
+        !pilot?.bot ||
+        racers.some((d) => d.name.toLowerCase() === pilot.name.toLowerCase())
+      )
+        continue
+      while (
+        tail >= 0 &&
+        (!racers[tail].bot || prizes.some((p) => p && sameDriver(p, racers[tail])))
+      )
         tail--
       if (tail >= 0) racers[tail--] = pilot
     }
+    return racers
+  }
+
+  private start(mode = this.density) {
+    // A restart in the middle of a race is not a win. Changes on the
+    // starting grid may reorder the roster before the next green light.
+    const prev =
+      this.stage === 'podium' ? this.order.slice(0, 3) : this.stage === 'grid' ? this.podium : []
+    const prizes = prev.map((id) => (id == null ? undefined : this.drivers[id]))
+    const racers = this.nextRoster(mode, prizes)
+    const count = racers.length
+    this.density = mode
     this.podium = prizes.map((p) => {
       const id = p ? racers.findIndex((d) => sameDriver(d, p)) : -1
       return id < 0 ? null : id
@@ -199,6 +216,8 @@ export class Race {
     this.lightningUntil = 0
     this.items = new RaceItems(this.track, count, this.round)
     this.nextEvent = 4
+    // Lane geometry and pickup density stay fixed until the next grid, even on a busy live.
+    this.starters = count
     this.grid = gridFor(count)
     // A staggered grid leaves a free lane between starters. Each wave
     // alternates sides to open passing space from the first second.
@@ -212,26 +231,68 @@ export class Race {
       const slot = this.order.indexOf(id)
       const lane = (2 * slot) % this.grid.lanes
       const setback = ((slot + 1 + this.random() * 0.42) * gridLength) / count
-      return {
-        id,
-        lane,
-        previousLane: lane,
-        setback,
-        offset: this.laneOffset(lane),
-        progress: -setback,
-        speed: 0,
-        pace: (0.031 + this.random() * 0.014) * Math.pow(3100 / this.track.length, 0.36),
-        phase: this.random() * Math.PI * 2,
-        turboUntil: 0,
-        slowUntil: 0,
-        changeAfter: 0,
-        boostReady: 0,
-        roseReady: 0,
-      }
+      return this.makeKart(id, lane, setback)
     })
     this.steering = {}
     this.road = makeRoad(layout, count, this.random, this.road)
     this.notify(courseNames[layout], 'Course ' + this.round + ' • ' + skies[weather], 2)
+    for (const name of this.waiting) {
+      const id = racers.findIndex((d) => !d.bot && d.name === name)
+      if (id >= 0) this.welcomePlayer(id)
+    }
+    this.waiting = []
+  }
+
+  private makeKart(id: number, lane: number, setback: number): Kart {
+    return {
+      id,
+      lane,
+      previousLane: lane,
+      setback,
+      offset: this.laneOffset(lane),
+      progress: -setback,
+      speed: 0,
+      pace: (0.031 + this.random() * 0.014) * Math.pow(3100 / this.track.length, 0.36),
+      phase: this.random() * Math.PI * 2,
+      turboUntil: 0,
+      slowUntil: 0,
+      changeAfter: 0,
+      boostReady: 0,
+      roseReady: 0,
+    }
+  }
+
+  private join(name: string) {
+    const roster = this.drivers.slice()
+    const prizes = this.podium.map((p) => (p === null ? undefined : this.drivers[p]))
+    const limit = this.density === 'live' ? maxDrivers : this.density
+    const id = seat(roster, name, prizes, limit)
+    if (id < 0 || this.drivers[id] === roster[id]) return id
+    this.drivers = roster
+    if (id < this.cars.length) {
+      // Only the driver changes. Keep the kart, its place, motion and effects.
+      this.podium = this.podium.map((p) => (p === id ? null : p))
+      if (this.welcome?.id === id) this.welcome = null
+      this.director.checkTarget(this.drivers)
+    } else {
+      // Stagger late entrants behind the last kart. Do not reset the clock, the
+      // existing starting handicaps or any active powers when the field grows.
+      const last = this.cars[this.order[id - 1]]
+      const lane = (2 * id) % this.grid.lanes
+      const spacing = (1.4 * this.grid.clearance) / (this.track.length * this.grid.lanes)
+      let progress = last.progress - spacing
+      for (const other of this.cars) {
+        if (other.lane === lane || other.previousLane === lane)
+          progress = Math.min(progress, other.progress - this.grid.clearance / this.track.length)
+      }
+      const car = this.makeKart(id, lane, Math.min(this.grid.span, last.setback + spacing))
+      car.progress = progress
+      car.speed = this.stage === 'race' ? car.pace : 0
+      this.cars.push(car)
+      this.order.push(id)
+    }
+    this.indexRanks()
+    return id
   }
 
   control(input: unknown): string | undefined {
@@ -239,7 +300,7 @@ export class Race {
     switch (input.type) {
       case 'layout':
         this.preset = input.value
-        this.start(this.cars.length)
+        this.start()
         return
       case 'weather': {
         this.forecast = input.value
@@ -263,7 +324,7 @@ export class Race {
       case 'driver':
         return this.director.set(input, this.drivers, this.elapsed)
       case 'restart':
-        this.start(this.cars.length)
+        this.start()
         return
       case 'density':
         this.start(input.count)
@@ -277,26 +338,28 @@ export class Race {
     }
 
     const { name } = input
-    if (this.stage === 'podium') return 'La prochaine course va commencer.'
-    let id = this.drivers.findIndex((d) => d.name.toLowerCase() === name.toLowerCase())
+    const play = input.type === 'chat' && input.command === '!play'
+    if (this.stage === 'podium') {
+      if (!play || this.density !== 'live') return 'La prochaine course va commencer.'
+      const key = name.toLowerCase()
+      const players = this.drivers.filter((d) => !d.bot)
+      if (players.some((d) => d.name.toLowerCase() === key)) return
+      if (this.waiting.some((n) => n.toLowerCase() === key)) return
+      if (players.length + this.waiting.length >= maxDrivers) return 'Grille complète.'
+      this.waiting = [...this.waiting, name]
+      this.notify(name, 'Inscrit pour la prochaine course')
+      return
+    }
+    const id = play
+      ? this.join(name)
+      : this.drivers.findIndex((d) => d.name.toLowerCase() === name.toLowerCase())
     if (input.type === 'arrival') {
       if (this.paused || this.stage !== 'race' || !this.ranks[id] || this.ranks[id] > 3)
         return 'Choisis un champion du top 3 en course.'
       this.arrival(id)
       return
     }
-    if (input.type === 'chat' && input.command === '!play') {
-      if (id < 0) id = this.drivers.findIndex((d, i) => d.bot && !this.podium.includes(i))
-      if (id < 0) id = this.drivers.findIndex((d) => d.bot)
-      if (id < 0) return 'Grille complète.'
-      if (this.drivers[id].bot) {
-        this.podium = this.podium.map((p) => (p === id ? null : p))
-        this.drivers = this.drivers.slice()
-        this.drivers[id] = { ...this.drivers[id], name, bot: false }
-        this.director.checkTarget(this.drivers)
-        this.indexRanks()
-      }
-    }
+    if (play && id < 0) return 'Grille complète.'
     if (id < 0 || this.drivers[id].bot) return 'Tape !play pour rejoindre la course.'
     const driver = this.drivers[id]
     const car = this.cars[id]
@@ -354,7 +417,11 @@ export class Race {
       this.focusId = id
       this.focusUntil = t + holdTime
       this.director.onSteer(t, id)
-      this.notify(driver.name, (left ? '← left' : 'right →') + ' · Voie ' + (target + 1), driver.color)
+      this.notify(
+        driver.name,
+        (left ? '← left' : 'right →') + ' · Voie ' + (target + 1),
+        driver.color,
+      )
       return
     }
     const ready =
@@ -399,8 +466,13 @@ export class Race {
     }
     this.director.onCommand(this.elapsed, id, command)
     this.notify(driver.name, message, driver.color)
-    if (command === '!play' && this.ranks[id] <= 3 && !this.welcomed.has(driver.name.toLowerCase())) {
-      this.welcomed.add(driver.name.toLowerCase())
+    if (command === '!play') this.welcomePlayer(id)
+  }
+
+  private welcomePlayer(id: number) {
+    const key = this.drivers[id].name.toLowerCase()
+    if (this.ranks[id] <= 3 && !this.welcomed.has(key)) {
+      this.welcomed.add(key)
       this.arrival(id)
     }
   }
@@ -542,7 +614,10 @@ export class Race {
             ? 0.75
             : 1
       let step =
-        car.speed * tick * (power?.kind === 'giant' ? 1.5 : power?.kind === 'star' ? 1.6 : 1) * factor
+        car.speed *
+        tick *
+        (power?.kind === 'giant' ? 1.5 : power?.kind === 'star' ? 1.6 : 1) *
+        factor
       // Convert physical clearance to progress, compensating for the
       // shorter inside line on hairpins. Cars anticipate slower traffic.
       const clearance = this.grid.clearance
@@ -670,7 +745,7 @@ export class Race {
     if (this.stage !== 'race') {
       this.remaining = Math.max(0, this.remaining - tick)
       if (this.remaining > 1e-8) return
-      if (this.stage === 'podium') this.start(this.cars.length)
+      if (this.stage === 'podium') this.start()
       else {
         this.stage = 'race'
         this.remaining = 0
@@ -722,6 +797,9 @@ export class Race {
   snapshot(): Snapshot {
     return {
       round: this.round,
+      density: this.density,
+      waiting: this.waiting,
+      starters: this.starters,
       champion: this.champion,
       stage: this.stage,
       paused: this.paused,
@@ -745,7 +823,9 @@ export class Race {
       daily: this.daily.leaders(),
       global: this.global,
       ranks: this.ranks,
-      medals: Object.fromEntries(this.podium.flatMap((id, i) => (id === null ? [] : [[id, i + 1]]))),
+      medals: Object.fromEntries(
+        this.podium.flatMap((id, i) => (id === null ? [] : [[id, i + 1]])),
+      ),
       welcome: this.welcome,
       laps: this.goal,
       meReady: { ...this.meReady },

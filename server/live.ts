@@ -5,7 +5,7 @@ import type { ClientEvents, ServerEvents } from '../shared/protocol.ts'
 import { Race } from './race.ts'
 import { openDailyWins } from './dailyFile.ts'
 
-export function attachRace(http: HttpServer, race = new Race(100, Math.random, openDailyWins())) {
+export function attachRace(http: HttpServer, race = new Race('live', Math.random, openDailyWins())) {
   const io = new Server<ClientEvents, ServerEvents>(http, {
     serveClient: false,
     transports: ['websocket'],

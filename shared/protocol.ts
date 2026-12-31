@@ -4,8 +4,11 @@ import { bonuses, type Gift, type Bonus, type ItemState } from './items.ts'
 import { layouts, weatherTypes } from './courses.ts'
 import type { Strip, Steering } from './road.ts'
 import type { Conditions } from './courses.ts'
-export const densities = [30, 100, 200] as const
+export const liveBotLimit = 30
+export const maxDrivers = 200
+export const densities = [liveBotLimit, 100, maxDrivers] as const
 export type Density = (typeof densities)[number]
+export type GridMode = 'live' | Density
 export const laps = 4
 export const tick = 1 / 30
 export const snapshotInterval = 2 * tick
@@ -73,7 +76,7 @@ export type Control =
   | CameraAction
   | { type: 'layout'; value: Conditions['preset'] }
   | { type: 'weather'; value: Conditions['forecast'] }
-  | { type: 'density'; count: Density }
+  | { type: 'density'; count: GridMode }
   | { type: 'restart' | 'pause' | 'resume' }
   | { type: 'pickup'; name: string; kind: Bonus }
   | { type: 'arrival'; name: string }
@@ -88,6 +91,9 @@ export type Motion = [progress: number, offset: number, effect: 0 | 1 | 2]
 
 export interface Snapshot {
   round: number
+  density: GridMode
+  waiting: string[]
+  starters: number
   champion: number | null
   stage: Stage
   remaining: number
@@ -144,7 +150,9 @@ export function validControl(value: unknown): value is Control {
     case 'layout':
       return 'value' in value && (value.value === 'auto' || layouts.some((k) => k === value.value))
     case 'weather':
-      return 'value' in value && (value.value === 'auto' || weatherTypes.some((k) => k === value.value))
+      return (
+        'value' in value && (value.value === 'auto' || weatherTypes.some((k) => k === value.value))
+      )
     case 'labels':
       return 'mode' in value && labelModes.some((mode) => mode === value.mode)
     case 'view':
@@ -168,7 +176,9 @@ export function validControl(value: unknown): value is Control {
     case 'shake':
       return 'enabled' in value && typeof value.enabled === 'boolean'
     case 'density':
-      return 'count' in value && densities.some((n) => value.count === n)
+      return (
+        'count' in value && (value.count === 'live' || densities.some((n) => value.count === n))
+      )
     case 'pause':
     case 'resume':
     case 'restart':

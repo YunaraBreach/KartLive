@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import BotIcon from './BotIcon.vue'
 import { drivers } from '../session'
 import { avatar, preview } from '../game/garage'
 import { metals, models, skinFor, tier, titles } from '../../shared/prestige'
@@ -43,10 +44,12 @@ const board = computed(() => Array.from({ length: 10 }, (_, i) => props.race.glo
         :style="{ '--metal': metals[tier(i + 1)] }"
       >
         <b>{{ i + 1 }}</b>
-        <template v-if="e"
-          ><img :src="avatar(e.name)" alt="" /><span :title="e.name">{{ e.name }}</span
-          ><strong>{{ e.wins }}</strong></template
-        >
+        <template v-if="e">
+          <img :src="avatar(e.name)" alt="" />
+          <span :title="e.name">{{ e.name }}</span>
+          <BotIcon v-if="e.bot" />
+          <strong>{{ e.wins }}</strong>
+        </template>
         <span v-else>—</span>
       </li>
     </ol>
@@ -213,6 +216,12 @@ li img {
   width: 6.25cqw;
   image-rendering: pixelated;
   border-radius: 0.75cqw;
+}
+li svg {
+  flex: none;
+  width: 3.3cqw;
+  height: 2.8cqw;
+  color: #b6add7;
 }
 li strong {
   margin-left: auto;

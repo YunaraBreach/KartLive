@@ -12,6 +12,149 @@ function advance(race: Race, seconds: number) {
   for (let i = 0; i < Math.round(seconds / tick); i++) race.step()
 }
 
+function play(race: Race, name: string) {
+  return race.control({ type: 'chat', name, command: '!play' })
+}
+
+function finish(race: Race) {
+  for (let n = 0; n < 150 && race.snapshot().stage === 'race'; n++) advance(race, 1)
+  const result = race.snapshot()
+  assert.equal(result.stage, 'podium')
+  advance(race, result.remaining)
+  assert.equal(race.snapshot().stage, 'grid')
+  return result
+}
+
+test('Live par défaut, 30 pseudos uniques et un seul remplacement par joueur', () => {
+  const race = new Race(undefined, seed())
+  const original = race.drivers
+  assert.equal(race.snapshot().density, 'live')
+  assert.equal(original.length, 30)
+  assert.ok(original.every((d) => d.bot && /^[\w.-]{1,14}$/.test(d.name)))
+  assert.equal(new Set(original.map((d) => d.name.toLowerCase())).size, 30)
+  advance(race, 9)
+  const before = race.snapshot()
+  assert.equal(play(race, 'Cam'), undefined)
+  assert.equal(play(race, 'CAM'), undefined)
+  assert.equal(race.drivers.length, 30)
+  assert.equal(race.drivers.filter((d) => d.bot).length, 29)
+  assert.equal(race.drivers[0].name, 'Cam')
+  assert.deepEqual(race.drivers.slice(1), original.slice(1))
+  assert.deepEqual(race.snapshot().motion, before.motion)
+  assert.deepEqual(race.snapshot().order, before.order)
+  assert.equal(race.snapshot().elapsed, before.elapsed)
+  const roster = race.drivers
+  race.control({ type: 'restart' })
+  assert.deepEqual(race.drivers, roster)
+})
+
+test('Live, un joueur ne récupère ni le titre ni les scores du bot qui porte son pseudo', () => {
+  const race = new Race('live', seed())
+  advance(race, 3)
+  const result = finish(race)
+  const id = race.snapshot().champion!
+  const { name, bot } = race.drivers[id]
+  assert.equal(bot, true)
+  assert.deepEqual(result.daily, [{ name, bot, wins: 1 }])
+  assert.deepEqual(result.global, result.daily)
+  assert.equal(race.snapshot().ranks[id], 1)
+  assert.equal(race.snapshot().medals[id], 1)
+  assert.equal(play(race, name.toUpperCase()), undefined)
+  assert.equal(race.drivers[id].bot, false)
+  assert.equal(race.snapshot().champion, null)
+  assert.equal(race.snapshot().ranks[id], undefined)
+  assert.equal(race.snapshot().medals[id], undefined)
+  assert.equal(race.snapshot().welcome, null)
+  race.control({ type: 'restart' })
+  assert.deepEqual(race.snapshot().global, result.global)
+  assert.deepEqual(race.snapshot().daily, result.daily)
+  assert.equal(new Set(race.drivers.map((d) => d.name.toLowerCase())).size, 30)
+})
+
+test('Live, les arrivées pendant le podium réservent une place sans modifier le résultat', () => {
+  const race = new Race('live', seed())
+  advance(race, 3)
+  for (let n = 0; n < 150 && race.snapshot().stage === 'race'; n++) advance(race, 1)
+  const result = race.snapshot()
+  assert.equal(result.stage, 'podium')
+  const roster = race.drivers
+  const winner = roster[result.order[0]].name
+  assert.equal(play(race, winner), undefined)
+  assert.equal(play(race, winner.toUpperCase()), undefined)
+  assert.deepEqual(race.snapshot().waiting, [winner])
+  for (let i = 1; i < 200; i++) assert.equal(play(race, 'P' + i), undefined)
+  assert.equal(play(race, 'P200'), 'Grille complète.')
+  assert.equal(race.drivers, roster)
+  assert.equal(race.drivers[result.order[0]].bot, true)
+  assert.deepEqual(race.snapshot().order, result.order)
+  assert.deepEqual(race.snapshot().daily, result.daily)
+  advance(race, result.remaining)
+  const grid = race.snapshot()
+  assert.equal(grid.starters, 200)
+  assert.deepEqual(grid.waiting, [])
+  assert.deepEqual(grid.medals, {})
+  assert.deepEqual(grid.ranks, {})
+  assert.equal(grid.champion, null)
+  assert.deepEqual(grid.global, result.global)
+  assert.ok(race.drivers.every((d) => !d.bot))
+  assert.equal(race.drivers.filter((d) => d.name === winner).length, 1)
+})
+
+test('Live, le peloton passe de 30 à 200 sans interrompre la manche ni les bonus', () => {
+  const race = new Race('live', seed())
+  advance(race, 6)
+  for (let i = 0; i < 30; i++) {
+    assert.equal(play(race, 'P' + i), undefined)
+    assert.equal(race.drivers.filter((d) => d.bot).length, 29 - i)
+  }
+  assert.equal(race.control({ type: 'gift', name: 'P0', gift: 'star' }), undefined)
+  const before = race.snapshot()
+  for (let i = 30; i < 200; i++) assert.equal(play(race, 'P' + i), undefined)
+  const full = race.snapshot()
+  assert.equal(full.motion.length, 200)
+  assert.equal(full.starters, 30)
+  assert.equal(full.round, before.round)
+  assert.equal(full.elapsed, before.elapsed)
+  assert.deepEqual(full.motion.slice(0, 30), before.motion)
+  assert.deepEqual(full.order.slice(0, 30), before.order)
+  assert.deepEqual(full.items, before.items)
+  assert.deepEqual(full.road, before.road)
+  for (let i = 30; i < 200; i++) {
+    assert.equal(full.order[i], i)
+    assert.ok(full.motion[i][0] < full.motion[full.order[i - 1]][0])
+  }
+  assert.equal(play(race, 'p199'), undefined)
+  assert.equal(play(race, 'P200'), 'Grille complète.')
+  const roster = race.drivers
+  assert.equal(roster.length, 200)
+  assert.ok(roster.every((d) => !d.bot))
+  const result = finish(race)
+  assert.ok(result.motion.every((m) => m.every(Number.isFinite)))
+  assert.equal(result.global[0].bot, false)
+  assert.deepEqual(race.drivers, roster)
+  assert.equal(race.snapshot().starters, 200)
+})
+
+test('le passage des grilles de test au Live enlève le pilote de démo et les bots en trop', () => {
+  const race = new Race(200, seed())
+  assert.equal(race.drivers.filter((d) => d.bot).length, 199)
+  assert.equal(play(race, 'Lili'), undefined)
+  assert.equal(race.control({ type: 'density', count: 'live' }), undefined)
+  assert.equal(race.drivers.length, 30)
+  assert.deepEqual(
+    race.drivers.filter((d) => !d.bot).map((d) => d.name),
+    ['Lili'],
+  )
+  assert.equal(play(race, 'Cam'), undefined)
+  race.control({ type: 'density', count: 100 })
+  race.control({ type: 'density', count: 'live' })
+  assert.deepEqual(
+    race.drivers.filter((d) => !d.bot).map((d) => d.name),
+    ['Lili', 'Cam'],
+  )
+  assert.equal(race.drivers.filter((d) => d.bot).length, 28)
+})
+
 for (const count of densities) {
   test(count + ' karts : départ, classement, bonus, podium et nouvelle grille', () => {
     const race = new Race(count, seed())

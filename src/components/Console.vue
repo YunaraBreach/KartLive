@@ -8,17 +8,24 @@ import { metals, models, skinFor, tier, titles } from '../../shared/prestige'
 import { version } from '../../package.json'
 import { courseNames, skies, type Conditions } from '../../shared/courses'
 import { powerAt, giftNames } from '../../shared/items'
-import { actions, colors, densities } from '../../shared/protocol'
+import { actions, colors, densities, liveBotLimit, maxDrivers } from '../../shared/protocol'
 import type { Command } from '../../shared/protocol'
-import { connected, drivers, error, send, snapshot as race, timer } from '../session'
+import { connected, drivers, error, full, joined, send, snapshot as race, timer } from '../session'
 
 const alias = ref('Cam')
 const message = ref('')
 const id = computed(() =>
-  drivers.value.findIndex((p) => !p.bot && p.name.toLowerCase() === alias.value.trim().toLowerCase()),
+  drivers.value.findIndex(
+    (p) => !p.bot && p.name.toLowerCase() === alias.value.trim().toLowerCase(),
+  ),
 )
-const joined = computed(() => drivers.value.filter((d) => !d.bot))
+const bots = computed(() => drivers.value.length - joined.value.length)
+const live = computed(() => race.value?.density === 'live')
+const queued = computed(() =>
+  race.value?.waiting.some((n) => n.toLowerCase() === alias.value.trim().toLowerCase()),
+)
 const active = computed(() => race.value?.stage !== 'podium')
+const canJoin = computed(() => (active.value || live.value) && !full.value && !queued.value)
 const meWait = computed(() =>
   Math.max(0, Math.ceil((race.value?.meReady[id.value] ?? 0) - (race.value?.elapsed ?? 0) - 1e-6)),
 )
@@ -77,7 +84,10 @@ function chooseLayout(event: Event) {
   send({ type: 'layout', value: (event.target as HTMLSelectElement).value as Conditions['preset'] })
 }
 function chooseWeather(event: Event) {
-  send({ type: 'weather', value: (event.target as HTMLSelectElement).value as Conditions['forecast'] })
+  send({
+    type: 'weather',
+    value: (event.target as HTMLSelectElement).value as Conditions['forecast'],
+  })
 }
 
 function play(command: Command) {
@@ -111,24 +121,39 @@ function submit() {
           <div class="status" :class="{ waiting: !connected || race?.paused }">{{ stage }}</div>
         </div>
         <div class="row density">
-          <span>Karts en piste</span>
-          <div class="choices">
+          <span>Grille</span>
+          <div class="choices" role="group" aria-label="Grille de départ">
+            <button :aria-pressed="live" @click="!live && send({ type: 'density', count: 'live' })">
+              Live
+            </button>
             <button
               v-for="count in densities"
               :key="count"
-              :aria-pressed="drivers.length === count"
-              @click="drivers.length !== count && send({ type: 'density', count })"
+              :aria-pressed="race?.density === count"
+              @click="race?.density !== count && send({ type: 'density', count })"
             >
               {{ count }}
             </button>
           </div>
         </div>
+        <div class="population" aria-live="polite">
+          <span>{{ joined.length }} joueur{{ joined.length === 1 ? '' : 's' }}</span>
+          <span>{{ bots }} bot{{ bots === 1 ? '' : 's' }}</span>
+          <strong>{{ drivers.length }} karts</strong>
+        </div>
+        <p v-if="live">
+          <b>Live simulé</b> · Les {{ liveBotLimit }} premiers joueurs remplacent les bots. Ensuite,
+          la grille s’agrandit jusqu’à {{ maxDrivers }} pilotes.
+        </p>
+        <p v-else>Test à effectif fixe · Les bots occupent toutes les places libres.</p>
         <div class="conditions">
           <label>
             Circuit
             <select id="layout" :value="race?.course.preset" @change="chooseLayout">
               <option value="auto">Aléatoire</option>
-              <option v-for="(label, key) in courseNames" :key="key" :value="key">{{ label }}</option>
+              <option v-for="(label, key) in courseNames" :key="key" :value="key">
+                {{ label }}
+              </option>
             </select>
           </label>
           <label>
@@ -139,7 +164,7 @@ function submit() {
             </select>
           </label>
         </div>
-        <p>Changer de circuit ou d’effectif relance la course. La météo s’applique immédiatement.</p>
+        <p>Changer de grille ou de circuit relance la course. La météo s’applique immédiatement.</p>
         <div class="buttons">
           <button @click="send({ type: race?.paused ? 'resume' : 'pause' })">
             {{ race?.paused ? '▶ Reprendre' : 'Ⅱ Pause' }}
@@ -152,7 +177,13 @@ function submit() {
       <section class="card">
         <div class="row">
           <h2>Simuler le chat</h2>
-          <span class="count">{{ drivers.length - joined.length }} bots</span>
+          <span v-if="full" class="count">Grille complète</span>
+          <span v-else-if="race?.waiting.length" class="count"
+            >{{ race.waiting.length }} en attente</span
+          >
+          <span v-else class="count"
+            >{{ joined.length }} inscrit{{ joined.length === 1 ? '' : 's' }}</span
+          >
         </div>
         <p>Change de pseudo pour ajouter un pilote.</p>
         <form class="row join" @submit.prevent="play(id < 0 ? '!play' : '!me')">
@@ -171,8 +202,19 @@ function submit() {
           <datalist id="racers">
             <option v-for="driver in joined" :key="driver.name">{{ driver.name }}</option>
           </datalist>
-          <button class="primary" :disabled="!active || !alias.trim() || meWait > 0">
-            {{ id < 0 ? 'Rejoindre' : meWait ? 'Repérer · ' + meWait + ' s' : 'Repérer' }}
+          <button
+            class="primary"
+            :disabled="!alias.trim() || (id < 0 ? !canJoin : !active || meWait > 0)"
+          >
+            {{
+              queued
+                ? 'Inscrit'
+                : id < 0
+                  ? 'Rejoindre'
+                  : meWait
+                    ? 'Repérer · ' + meWait + ' s'
+                    : 'Repérer'
+            }}
           </button>
         </form>
         <div class="row driver" v-if="id >= 0 && race">
@@ -184,12 +226,17 @@ function submit() {
             >{{ position }} <small>/ {{ drivers.length }}</small></strong
           >
         </div>
-        <p v-else>Rejoins la grille pour prendre la place d’un bot.</p>
+        <p v-else-if="queued">Ta place est réservée pour la prochaine course.</p>
+        <p v-else-if="full">Grille complète. Sélectionne un pilote déjà inscrit.</p>
+        <p v-else-if="live && !active">Rejoins la prochaine grille pendant le podium.</p>
+        <p v-else-if="bots">Rejoins la grille pour prendre la place d’un bot.</p>
+        <p v-else>Ton kart rejoindra le fond du peloton.</p>
         <p v-if="prize" :style="{ color: prize.color }">{{ prize.badge }} · {{ prize.model }}</p>
         <LaneGuide v-if="id >= 0" :id="id" controls />
         <div class="buttons powers">
           <button :disabled="!active || id < 0" @click="play('!boost')">
-            <svg viewBox="0 0 24 24" fill="#ffdd4c"><path d="M12 1h8l-6 8h6L6 24l4-11H4z" /></svg> Turbo
+            <svg viewBox="0 0 24 24" fill="#ffdd4c"><path d="M12 1h8l-6 8h6L6 24l4-11H4z" /></svg>
+            Turbo
           </button>
           <button :disabled="!active || id < 0" @click="play('!rose')">
             <svg viewBox="0 0 24 24">
@@ -215,7 +262,12 @@ function submit() {
             maxlength="30"
             @input="error = ''"
           />
-          <button aria-label="Envoyer" :disabled="!active">→</button>
+          <button
+            aria-label="Envoyer"
+            :disabled="!active && !(live && message.trim().toLowerCase() === '!play')"
+          >
+            →
+          </button>
         </form>
         <p v-if="error" class="issue" role="alert">{{ error }}</p>
         <p v-else>left et right déplacent le kart d’une voie. Vise les cases colorées.</p>
@@ -300,6 +352,21 @@ h2 {
   margin-top: 10px;
   font-size: 14px;
   color: #dfdbf2;
+}
+.population {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #100e26;
+  color: #d3caef;
+  font: 700 13px 'Exo 2';
+  font-variant-numeric: tabular-nums;
+}
+.population strong {
+  margin-left: auto;
+  color: var(--cyan);
 }
 .conditions {
   display: grid;
@@ -445,7 +512,7 @@ small {
     padding: 14px;
   }
   .choices button {
-    padding: 7px 11px;
+    padding: 7px 8px;
   }
   .overline {
     font-size: 8px;
