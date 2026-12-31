@@ -1,13 +1,13 @@
 {
   "name": "kartlive",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "engines": { "node": "^22.12.0 || >=24.0.0" },
   "scripts": {
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
-    "test": "node --import tsx --test tests/race.test.ts tests/live.test.ts tests/camera.test.ts tests/courses.test.ts tests/items.test.ts tests/labels.test.ts tests/arsenal.test.ts tests/sound.test.ts tests/powers.test.ts tests/road.test.ts tests/daily.test.ts",
+    "test": "node --import tsx --test tests/race.test.ts tests/live.test.ts tests/camera.test.ts tests/courses.test.ts tests/items.test.ts tests/labels.test.ts tests/arsenal.test.ts tests/sound.test.ts tests/powers.test.ts tests/road.test.ts tests/daily.test.ts tests/prestige.test.ts",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview"
   },

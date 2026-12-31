@@ -25,7 +25,6 @@ export class Director {
   private lastSample = 0
   private nextCut = 5
   private nextPickup = 10
-  private nextRamp = 5
   private lastView: Shot['view'] = 'chase'
   private lastId = -1
   private finalStraight = false
@@ -36,7 +35,6 @@ export class Director {
     this.lastSample = 0
     this.nextCut = 5
     this.nextPickup = 10
-    this.nextRamp = 5
     this.lastView = 'chase'
     this.lastId = -1
     this.finalStraight = false
@@ -102,20 +100,12 @@ export class Director {
     )
   }
 
-  onRamp(t: number, id: number, approach: boolean) {
-    if (this.mode !== 'auto' || this.finalStraight || this.showingGift(t)) return
-    const tracking = this.shot?.id === id && this.shot.kind === 'steer'
-    const takeoff = !approach && this.shot?.id === id && this.shot.kind === 'ramp'
-    if (!tracking && !takeoff && (this.shot || t < this.nextRamp || t < this.nextCut - 1.6)) return
-    if (takeoff) this.shot = { ...this.shot!, until: t + timing.ramp + 0.5 }
-    else this.take(t, id, 'chase', 'ramp', 0, timing.ramp + (approach ? 1.4 : 0.5))
-    this.nextRamp = t + 12
+  onWelcome(t: number, id: number) {
+    if (this.mode === 'auto' && !this.showingGift(t)) this.take(t, id, 'chase', 'welcome', 0, 4)
   }
 
-  onSteer(t: number, id: number, drivers: Driver[]) {
+  onSteer(t: number, id: number) {
     if (this.mode !== 'auto' || this.showingGift(t)) return
-    // A player's maneuver takes precedence over an automatic shot of a bot.
-    if (this.shot?.kind === 'ramp' && !drivers[this.shot.id]?.bot) return
     if (this.shot?.kind === 'steer' && this.shot.id !== id && t < this.shot.since + 2) return
     this.take(t, id, 'chase', 'steer', 0, holdTime)
   }
@@ -142,7 +132,7 @@ export class Director {
     else this.take(t, id, 'drone', command === '!eclair' ? 'lightning' : 'spot')
   }
 
-  update(t: number, order: number[], cars: Runner[], shots: readonly Projectile[] = []) {
+  update(t: number, order: number[], cars: Runner[], shots: readonly Projectile[] = [], goal = laps) {
     if (this.mode !== 'auto') return
     const current = this.shot
     if (current?.until != null && t >= current.until) this.shot = null
@@ -156,7 +146,7 @@ export class Director {
     const leader = order[0]
     // Give the finish line priority over an idle wide shot, without
     // interrupting a viewer's own command or jumping between close leaders.
-    if (!this.finalStraight && !this.shot && cars[leader].progress >= laps - 0.146) {
+    if (!this.finalStraight && !this.shot && cars[leader].progress >= goal - 0.146) {
       this.finalStraight = true
       this.take(t, leader, 'drone', 'finish')
     }

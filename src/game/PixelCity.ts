@@ -7,7 +7,8 @@ import { drivers, snapshot } from '../session'
 import { RoadArt } from './roadArt'
 import { itemArt } from './itemArt'
 import { kartFX, projectile, shotFX } from './itemFX'
-import { sedan } from './champion'
+import { vehicle } from './garage'
+import { skinFor } from '../../shared/prestige'
 import { specialFX, crushFX, spectrum, hueFrame } from './powerFX'
 import { crate, kart, trail } from './art'
 import { city, bleed } from './city'
@@ -48,7 +49,7 @@ class PixelCity extends Phaser.Scene {
     for (const kind of ['trap', 'shield', 'magnet', 'shell', 'swap', ...bonuses] as const)
       this.textures.addCanvas(kind, itemArt(kind))
     this.shell = this.add
-      .image(0, 0, 'shell')
+      .image(0, 0, 'missile')
       .setDepth(6)
       .setScale(scale * 0.39)
       .setVisible(false)
@@ -62,11 +63,9 @@ class PixelCity extends Phaser.Scene {
         this.textures.addCanvas('kart' + i + '-' + model, kart(color, model))
       this.textures.addCanvas('trail' + i, trail(color))
     })
-    this.textures.addCanvas('champion', sedan())
     spectrum.forEach((paint, frame) => {
       for (let model = 0; model < 3; model++)
         this.textures.addCanvas('star' + frame + '-' + model, kart(paint, model))
-      this.textures.addCanvas('prize' + frame, sedan(paint))
     })
     this.background = this.add
       .image(-bleed * scale, -bleed * scale, '__WHITE')
@@ -257,7 +256,9 @@ class PixelCity extends Phaser.Scene {
       const o = motion(i)
       const state = data.items.active[i]
       const power = powerAt(data.items, i, t)
-      const champion = data.champion === i
+      const rank = data.ranks[i],
+        skin = skinFor(rank, data.medals[i]),
+        champion = !!skin
       const giant = power?.kind === 'giant' ? giantScale(t - power.at) : 1
       const star = power?.kind === 'star' ? hueFrame(t - power.at) : null
       const crushed = crushFX(this.air, o, t, state?.crush ?? 0)
@@ -274,14 +275,17 @@ class PixelCity extends Phaser.Scene {
       const bend = data.stage === 'race' ? Math.sin(heading) : 0
       const angle = o.angle + bend * 0.55 + (lift?.tilt ?? 0) - spin * spin * Math.PI * 2
       const kartSize = size * scale * 0.41 * (lift?.scale ?? 1) * giant
-      if ((power || champion) && data.stage === 'race' && !invisible && !frozen && !lift)
-        specialFX(this.floor, this.air, track, o, t, power, champion, size * giant)
+      if ((power || champion) && data.stage === 'race' && !invisible && !frozen && !lift) {
+        if (power && rank)
+          specialFX(this.floor, this.air, track, o, t, undefined, true, size * giant, rank)
+        specialFX(this.floor, this.air, track, o, t, power, champion, size * giant, power ? 0 : rank)
+      }
       const squash = lift?.squash ?? 0
-      const variant = champion
-        ? star === null
-          ? 'champion'
-          : 'prize' + star
+      const variant = skin
+        ? skin + '-' + (star ?? 'base')
         : (star === null ? 'kart' + driver.color : 'star' + star) + '-' + (i % 3)
+      if (skin && !this.textures.exists(variant))
+        this.textures.addCanvas(variant, vehicle(skin, star === null ? undefined : spectrum[star]))
       if (car.texture.key !== variant) {
         car.setTexture(variant)
         tail.setTexture('trail' + driver.color)

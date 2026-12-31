@@ -53,7 +53,7 @@ export class CameraRig {
     if (
       subject &&
       shot &&
-      (((shot.kind === 'ramp' || shot.kind === 'steer') && this.driver !== shot.id) ||
+      (((shot.kind === 'welcome' || shot.kind === 'steer') && this.driver !== shot.id) ||
         shot.kind === 'swap' ||
         shot.kind === 'giant' ||
         shot.kind === 'star' ||
@@ -85,7 +85,7 @@ export class CameraRig {
       if (this.driver === null) this.center = { x: subject.x, y: subject.y }
       this.driver = target
       // Place the kart slightly below the middle of the chase frame.
-      const ahead = shot?.kind === 'ramp' ? 39 : chasing ? 35 : shot ? 19 : 32
+      const ahead = chasing ? 35 : shot ? 19 : 32
       const ease = approach(
         shot?.kind === 'bomb' || shot?.kind === 'missile' ? 15 : chasing ? 10 : 7,
         dt,
@@ -94,7 +94,7 @@ export class CameraRig {
       this.center.y += (subject.y + Math.sin(subject.angle) * ahead - this.center.y) * ease
     }
     const framingZoom =
-      shot?.kind === 'ramp'
+      shot?.kind === 'welcome'
         ? 2.08
         : shot?.kind === 'steer'
           ? 2.14

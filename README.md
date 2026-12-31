@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.9.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.10.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.8.0 à la v0.9.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.9.0 à la v0.10.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Choisir un pseudo, puis **Rejoindre**. Le nouveau pilote reprend un kart automatique avec sa position actuelle. **Cam** est déjà inscrit.
@@ -22,9 +22,56 @@ Pour passer de la v0.8.0 à la v0.9.0, arrêter le serveur avec Ctrl+C, récupé
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
 
-## Victoires du jour et quatre tours · v0.9.0
+## Classement général et podium · v0.10.0
 
-En bas à droite de la diffusion, **Victoires du jour** affiche les trois pilotes ayant remporté le plus de courses. Le premier à boucler **quatre tours** marque une victoire. Son total apparaît aussi dans le fil de course, même s’il reste hors du top 3. À égalité, la victoire la plus récente passe devant. Un petit robot distingue les bots des joueurs inscrits. Un joueur qui reprend le pseudo d’un bot conserve son propre score.
+À l’arrivée, le podium présente les voitures de la prochaine manche. En dessous, le **top 10 général** compte toutes les victoires depuis le début du suivi local. Les places vacantes restent libres. Trois portraits de pilotes en pixel art sont attribués selon le pseudo. La simulation ne reçoit aucune photo TikTok.
+
+| Podium de la manche | Voiture pour la manche suivante | Étoile |
+| --- | --- | --- |
+| 1er | Aurore GT, berline blanche à toit panoramique | Or |
+| 2e | Volta GTI, compacte orange | Argent |
+| 3e | Lagoon S, berline sportive turquoise | Bronze |
+
+**La voiture du classement général a priorité** sur les trois voitures de manche. Le pilote conserve son étoile de podium. Le jeu recalcule le classement dès la victoire. Sur une installation neuve, le tout premier gagnant reçoit donc directement la Solis Or. Les récompenses sont cosmétiques.
+
+| Rang général | Titre | Voiture et effets |
+| --- | --- | --- |
+| 1 | Le Roi du circuit | Solis Or, couronne animée et traînée dorée |
+| 2 | Le Challenger | Vortex Chrome, pseudo argenté et arcs bleus |
+| 3 | Le Pilote d’élite | Inferno Bronze, pseudo cuivré et flammes orange |
+| 4 à 10 | Les Légendes | Spectre Néon, losange violet et éclairage sous la voiture |
+
+Au premier `!play` d’un membre du top 3 général dans la session du serveur, la diffusion affiche son portrait, son titre et son pseudo pendant quatre secondes. En mode Auto, la caméra peut aussi le suivre. Pour rejouer la séquence, ouvre **Simuler l’arrivée d’un champion** sous les cadeaux. La régie propose les membres du top 3 en piste, bots compris.
+
+Les deux classements sont enregistrés dans le même fichier local. Au premier lancement de la v0.10.0, le général reprend les scores du dernier jour conservé par la v0.9.0. Les journées déjà effacées restent indisponibles. Le général survit à minuit et aux redémarrages. À nombre de victoires égal, la victoire la plus récente l’emporte.
+
+## Cadeaux simulés et distance
+
+Les prix sont des repères saisis pour le prototype. Les boutons de la régie simulent un cadeau du pilote sélectionné. Les commandes de chat ne déclenchent aucun paiement.
+
+| Cadeau | Pièces | Prix indicatif | Effet |
+| --- | ---: | ---: | --- |
+| Rose | 1 | 0,012 € | Turbo de 5 s |
+| Finger Heart | 5 | 0,059 € | Bouclier, une parade pendant 5 s |
+| Rosa | 10 | 0,12 € | Trois turbos de 2 s espacés de 1 s |
+| Parfum | 20 | 0,24 € | Invisibilité pendant 8 s |
+| Donut | 30 | 0,36 € | Bombe roulante jusqu’au mur |
+| Casquette | 99 | 1,17 € | Missile qui vise le premier |
+| Confettis | 100 | 1,19 € | Étoile, invincibilité et +60 % pendant 8 s |
+| Lunettes | 199 | 2,36 € | Géant, écrasement et +50 % pendant 6 s |
+| Gants de boxe | 299 | 3,54 € | Échange royal avec le premier |
+| Money Gun | 500 | 5,93 € | Super turbo, vitesse cible ×2,2 pendant 6 s |
+| Galaxy | 1 000 | 11,85 € | Tempête cosmique, +20 % pour tous pendant 8 s |
+| Baleine | 2 150 | 25,48 € | Inondation, −25 % pour les adversaires au sol sans invincibilité pendant 8 s |
+| Lion | 29 999 | 355,49 € | Hommage au pilote, pluie d’or et feu d’artifice pendant 8 s |
+
+Un seul événement Galaxy, Baleine ou Lion peut être actif à la fois. Le Lion est purement visuel. Le super turbo prend le dessus sur les autres turbos pendant sa durée.
+
+**Tour supplémentaire** et **Tour en moins** modifient la distance pour tous. Ces deux cadeaux attendent encore leur association TikTok et leur prix. Chaque manche commence à **4 tours**. La régie permet de passer de 2 à 6 tours dès la troisième seconde de course. Un délai partagé de 15 s sépare deux changements. Le leader doit avoir plus de 30 % d’un tour à parcourir avant et après le changement.
+
+## Victoires du jour et turbos de piste · v0.9.0
+
+En bas à droite de la diffusion, **Victoires du jour** affiche les trois pilotes ayant remporté le plus de courses. Le premier à parcourir la distance prévue marque une victoire. Son total apparaît aussi dans le fil de course, même s’il reste hors du top 3. À égalité, la victoire la plus récente passe devant. Un petit robot distingue les bots des joueurs inscrits. Un joueur qui reprend le pseudo d’un bot conserve son propre score.
 
 Le classement repart de zéro à **minuit, heure de Paris**. En cas de redémarrage du serveur, les résultats du jour sont relus dans `.kartlive/daily.json`, dans le dossier personnel de l’utilisateur qui lance le jeu. Le classement reste local à cet ordinateur. Une course interrompue ne donne aucune victoire. Une pause ou une reconnexion ne recompte jamais une arrivée.
 
@@ -34,30 +81,30 @@ Pour laisser plus de place aux changements de voie, chaque manche propose **9 ou
 
 Pour un premier essai, sélectionne **Cam** dans **Caméra → Suivre**, puis **Poursuite**. Après le feu vert, ouvre **Simuler le chat** et garde le pseudo **Cam**. Les deux boutons fléchés et le champ de chat font la même chose. Tu peux aussi rejoindre la course sous un autre pseudo.
 
-- Les **cinq bandes orange et rose** couvrent chacune deux voies. Les flèches défilent dans le sens de la course. Passe dessus pour obtenir **2 s de turbo**. Les bandes restent disponibles pour tout le peloton. Le serveur tire leurs positions au sort à chaque nouvelle manche, même sur le même circuit. Elles restent fixes pendant les quatre tours.
+- Les **cinq bandes orange et rose** couvrent chacune deux voies. Les flèches défilent dans le sens de la course. Passe dessus pour obtenir **2 s de turbo**. Les bandes restent disponibles pour tout le peloton. Le serveur tire leurs positions au sort à chaque nouvelle manche, même sur le même circuit. Elles restent fixes pendant toute la manche.
 - Les **deux rampes turquoise** couvrent chacune trois voies. Au bout de la rampe, le kart décolle pendant **2,2 s**. Son ombre suit sa trajectoire. Il passe au-dessus du trafic et des objets au sol, puis rebondit à l’atterrissage.
 - Le guide indique la distance et les voies à viser. Le petit kart blanc indique ta position. Les cases jaunes annoncent une bande, les cases turquoise une rampe. Si tu lis **← left ×2**, envoie deux fois `left`. Un contour blanc marque la voie demandée pendant la manœuvre.
 
 `left` et `right` déplacent la cible d’**une voie** par message, du point de vue du pilote. Le préfixe `!` est facultatif. Espace deux commandes d’au moins **0,25 s**. Le kart essaie de rejoindre et de garder cette voie pendant **5 s** à partir de la dernière commande. Si elle est occupée, il attend une ouverture. En vol, il attend de se poser. Le pilotage automatique reprend ensuite. L’échange royal annule les consignes des deux pilotes concernés.
 
-En **Auto**, la caméra suit les changements de voie et certains sauts. Un cadeau en cours ou le saut d’un autre joueur peut garder la priorité à l’écran. La régie affiche toujours le guide du pseudo choisi. La diffusion montre celui du pilote suivi quand aucun bandeau de bonus ne le recouvre.
+En **Auto**, la caméra peut suivre un changement de voie. Les rampes ne déclenchent plus de changement de plan. La régie affiche toujours le guide du pseudo choisi. La diffusion montre celui du pilote suivi quand aucun bandeau de bonus ne le recouvre.
 
 ## Géant, Étoile et Aurore GT · v0.7.0
 
-Dans la [régie](http://localhost:5173/admin), choisis un pilote inscrit sous **Simuler le chat**. Trois secondes après le feu vert, utilise **Cadeaux simulés → Géant** ou **Étoile**. Seule la commande de cadeau de la régie déclenche ces transformations. Les essais sont gratuits, sans prix ni transaction TikTok.
+Dans la [régie](http://localhost:5173/admin), choisis un pilote inscrit sous **Simuler le chat**. Trois secondes après le feu vert, utilise **Cadeaux simulés → Lunettes** ou **Confettis**. Seule la commande de cadeau de la régie déclenche ces transformations. Les essais sont gratuits, sans transaction TikTok.
 
 | Cadeau | Durée | Effet |
 | --- | --- | --- |
 | **Géant** | 6 s | Le kart double de taille et roule 50 % plus vite. Chaque pilote touché au sol s’aplatit et perd 50 % de sa vitesse pendant 2,5 s. Un même Géant ne peut écraser un adversaire qu’une fois par activation. |
-| **Étoile** | 8 s | La carrosserie change de couleur, des étoiles tournent autour du kart et une traînée arc-en-ciel suit sa trajectoire. Le pilote conserve son allure habituelle. |
+| **Étoile** | 8 s | La carrosserie change de couleur, des étoiles tournent autour du kart et une traînée arc-en-ciel suit sa trajectoire. La vitesse augmente de 60 %. |
 
-Les deux transformations annulent les pénalités en cours, permettent de traverser le peloton et protègent des tirs, de la carapace, des pièges, de l’éclair et des autres Géants. **L’échange royal fonctionne toujours** et chaque pilote garde sa transformation. Un bouclier classique déjà présent reste disponible jusqu’à son expiration.
+Les deux transformations annulent les pénalités en cours, permettent de traverser le peloton et protègent des tirs, du missile du leader, des pièges, de l’éclair et des autres Géants. **L’échange royal fonctionne toujours** et chaque pilote garde sa transformation. Un bouclier classique déjà présent reste disponible jusqu’à son expiration.
 
 Le leader peut aussi se transformer. Le délai entre deux transformations est de **15 s par pilote** à partir de l’activation. Les autres pilotes peuvent utiliser leur cadeau en même temps. Le sprint protégé commence à 70 % du dernier tour. La pause fige les compteurs. En **Auto**, la caméra passe en Drone pour le Géant et en Poursuite pour l’Étoile. Les vues manuelles restent prioritaires.
 
 ### La voiture du champion
 
-La première place débloque **Aurore GT**, une berline blanche et or à toit panoramique. Elle apparaît au podium et remplace le kart du vainqueur **pour la course suivante seulement**. Une étoile dorée distingue son pseudo. La caméra Auto suit ses quatre premières secondes de course. La voiture ne donne aucun avantage de vitesse, de collision ou de protection.
+Le vainqueur conserve son étoile dorée sur la grille suivante. La caméra Auto peut suivre ses quatre premières secondes de course. Sa voiture dépend du classement général indiqué plus haut.
 
 Le jeu conserve la récompense pendant les changements de grille avant le feu vert. Elle reste liée au pilote, même si sa position dans la liste change. Un joueur qui reprend la place d’un bot champion ne reçoit pas sa voiture. Une nouvelle victoire renouvelle la récompense. Une manche interrompue après le départ ne désigne aucun vainqueur.
 
@@ -83,7 +130,7 @@ Les trois nouveaux bonus se ramassent et se déclenchent automatiquement pour le
 | **Bombe roulante** | Part dans l’axe du kart au moment du tir. Elle traverse le groupe en ligne droite, sans limite de temps ni de distance. Chaque adversaire dans sa trajectoire subit au maximum un impact. La bombe disparaît au premier mur. |
 | **Invisibilité** | Protège pendant 8 s contre les deux nouvelles attaques. Les missiles déjà lancés perdent leur cible et les bombes traversent le kart sans le ralentir. Le public voit encore une silhouette translucide. |
 
-Un impact provoque une explosion et un tête-à-queue de 0,8 s avec perte de vitesse. Le tireur est épargné. Le bouclier classique conserve son rôle contre les caisses pièges et la carapace. En mode **Auto**, la caméra cadre certains tirs, suit la bombe et affiche le nombre de karts touchés. Les vues manuelles gardent leur cadrage.
+Un impact provoque une explosion et un tête-à-queue de 0,8 s avec perte de vitesse. Le tireur est épargné. Le bouclier classique conserve son rôle contre les caisses pièges et le missile du leader. En mode **Auto**, la caméra cadre certains tirs, suit la bombe et affiche le nombre de karts touchés. Les vues manuelles gardent leur cadrage.
 
 Le nombre d’emplacements et le délai de retour dépendent de la grille, bots compris. Ces trois bonus s’ajoutent aux 21 ou 22 autres objets disponibles par manche. Les missiles et les bombes apparaissent trois secondes après le départ.
 
@@ -107,22 +154,22 @@ Les pseudos restent horizontaux en virage. Une pointe colorée indique le kart e
 
 ## Objets, cadeaux et collisions · v0.4.0
 
-Dans **Simuler le chat**, choisir le pilote qui envoie le cadeau. Attendre trois secondes après le feu vert. Sous **Cadeaux simulés**, les boutons indiquent quand un cadeau est disponible. Pour l’échange royal et la carapace bleue, la cible est le pilote en tête au moment du clic. Pour tester une riposte après un échange, inscrire un second pseudo et sélectionner la carapace.
+Dans **Simuler le chat**, choisir le pilote qui envoie le cadeau. Attendre trois secondes après le feu vert. Sous **Cadeaux simulés**, les boutons indiquent quand un cadeau est disponible. Pour l’échange royal et le missile du leader, la cible est le pilote en tête au moment du clic. Pour tester une riposte après un échange, inscrire un second pseudo et sélectionner le missile du leader.
 
 | Cadeau simulé | Effet | Limite |
 | --- | --- | --- |
 | **Échange royal** | Le pilote échange sa position exacte, son tour et sa voie avec le premier. Chaque pilote garde ses objets. La compensation de départ suit la position échangée. | Une fois par pilote et par course, avec 18 s entre deux échanges sur toute la grille |
-| **Carapace bleue** | Elle poursuit sa cible pendant 2,4 s, même si un autre kart passe en tête. Sans bouclier, la cible s’immobilise 1,5 s puis repart. | 10 s entre deux tirs sur toute la grille |
+| **Missile du leader** | Il poursuit sa cible pendant 2,4 s, même si un autre kart passe en tête. Sans bouclier, la cible s’immobilise 1,5 s puis repart. | 10 s entre deux tirs sur toute la grille |
 
-Les deux cadeaux utilisent une commande de régie distincte du chat. Ils se bloquent pendant un échange ou une carapace, pendant la pause, pour le pilote en tête et dès que le leader a parcouru 70 % du dernier tour. L’échange attend que les deux pilotes soient au sol. Une demande refusée ne consomme aucun bonus. Les essais sont gratuits et aucun prix, compte TikTok ou paiement n’est configuré.
+Les deux cadeaux utilisent une commande de régie distincte du chat. Ils se bloquent pendant un échange ou un tir du missile du leader, pendant la pause, pour le pilote en tête et dès que le leader a parcouru 70 % du dernier tour. L’échange attend que les deux pilotes soient au sol. Une demande refusée ne consomme aucun bonus. Les essais sont gratuits et aucun compte TikTok ou paiement n’est configuré.
 
-En mode **Auto**, la caméra cadre l’échange, l’arrivée de la carapace et certains sauts. La mini-carte indique la position de l’autre kart ou du projectile. Les modes manuels conservent leur cadrage. Chaque objet utilise le temps de course partagé par la régie et la diffusion.
+En mode **Auto**, la caméra cadre l’échange, l’arrivée du missile et certains impacts de caisse piège. La mini-carte indique la position de l’autre kart ou du projectile. Les modes manuels conservent leur cadrage. Chaque objet utilise le temps de course partagé par la régie et la diffusion.
 
 | Objet sur la piste | Effet au passage |
 | --- | --- |
 | **Turbo jaune** | Accélération de 1,8 s |
 | **Caisse piège rouge** | Saut de 0,96 s, ralentissement et rebond à l’atterrissage |
-| **Bouclier vert** | Absorbe la prochaine caisse piège ou carapace pendant 5 s |
+| **Bouclier vert** | Absorbe une caisse piège ou un missile du leader pendant 5 s |
 | **Aimant violet** | Attire les turbos des voies voisines pendant 6 s. Les pièges restent à leur place. |
 
 Au départ, les pièges apparaissent après 2 s et les turbos après 2,5 s. Une fois consommés, les objets reviennent après 2,5 s et les pièges après 4,5 s. Un kart en vol garde sa trajectoire et ne ramasse aucun objet. Quand un dépassement est impossible et que l’écart de vitesse est important, le kart qui arrive derrière ralentit et donne une petite impulsion à celui de devant. Un court répit évite les contacts en chaîne. Les collisions sont simulées dans les voies, sans sortie de piste.
@@ -160,15 +207,15 @@ Dans **Caméra**, choisis le cadrage de la régie et du flux de diffusion. La co
 - En **Auto**, essaie **Repérer**, puis **Rose**. Le premier déclenche un plan aérien et le second une poursuite. Les commandes simulées peuvent interrompre un plan automatique. Le mode **Circuit** permet de garder une vue stable à tout moment.
 - Le serveur conserve le mode, la cible et les secousses pendant les relances de course. Un redémarrage du serveur rétablit le mode Auto.
 
-Les karts ont trois carrosseries, des phares et des traînées colorées. Les effets de dérapage, les pétales, les enseignes animées et les confettis sont dessinés localement. Les différences de carrosserie sont purement visuelles.
+Les karts standard ont trois carrosseries, des phares et des traînées colorées. Les effets de dérapage, les pétales, les enseignes animées et les confettis sont dessinés localement. Les différences de carrosserie sont purement visuelles.
 
 ## Règles du prototype
 
 - Quatre circuits, 30, 100 ou 200 karts et 27 à 34 objets par tracé, dont 9 ou 10 turbos, plus cinq bandes de boost et deux rampes. Les bots complètent la grille. Les positions de départ sont tirées au sort.
 - Les pilotes anticipent les karts plus lents, vérifient les distances devant et derrière, puis réservent les deux voies pendant un dépassement. La distance de sécurité tient compte du rayon des virages.
-- La course se termine quand le premier pilote boucle quatre tours. Le podium reprend les trois premiers du classement à cet instant. La prochaine grille apparaît sept secondes après le podium.
-- Un changement d’effectif relance la manche. Si la grille rétrécit, les premiers inscrits conservent leur place dans la limite de sa capacité.
-- La course et les inscriptions restent en mémoire dans le processus Node. Seul le classement du jour est sauvegardé. La simulation se fige lorsqu’il n’y a plus de client connecté. Fermer puis relancer le serveur efface les inscriptions.
+- La course se termine quand le premier pilote boucle le nombre de tours affiché. Le podium reprend les trois premiers du classement à cet instant. La prochaine grille apparaît sept secondes après le podium.
+- Un changement d’effectif relance la manche. Si la grille rétrécit, les pilotes humains du podium gardent la priorité, puis les premiers inscrits complètent la grille.
+- La course et les inscriptions restent en mémoire dans le processus Node. Les deux classements sont sauvegardés. La simulation se fige lorsqu’il n’y a plus de client connecté. Fermer puis relancer le serveur efface les inscriptions.
 
 ### Commandes de la régie
 
@@ -179,12 +226,12 @@ Choisir le pseudo qui émet la commande, puis utiliser le champ de chat ou les b
 | `!play` | Remplacer un bot disponible ou retrouver son kart |
 | `left` ou `!left` | Viser la voie à gauche du pilote |
 | `right` ou `!right` | Viser la voie à droite du pilote |
-| `!me` | Repérer le kart et déclencher un plan drone en mode Auto |
+| `!me` | Repérer le kart et déclencher un plan drone en mode Auto, toutes les 7 s par pilote |
 | `!boost` | Activer le turbo pendant 3 secondes |
 | `!rose` | Simuler un cadeau et activer le turbo pendant 5 secondes |
-| `!eclair` | Ralentir les autres karts pendant 2,5 secondes |
+| `!éclair` ou `!eclair` | Ralentir les autres karts pendant 2 secondes |
 
-Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L’éclair est disponible toutes les 12 s pour l’ensemble de la course. Les durées de turbo ne s’additionnent pas. Aucune plateforme externe ne reçoit les pseudos.
+Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L’éclair est disponible toutes les 15 s pour l’ensemble de la course. Les durées de turbo ne s’additionnent pas. Aucune plateforme externe ne reçoit les pseudos.
 
 ## Développement
 
@@ -192,10 +239,11 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `src/game/` contient la scène Phaser, les décors et les sprites dessinés en code.
 - `shared/courses.ts` décrit les tracés, la météo et la grille. Le serveur, les karts, le fond de piste et la mini-carte utilisent les mêmes coordonnées.
 - `server/road.ts` place les rampes et les bandes et détecte les passages. `shared/road.ts` partage leurs dimensions entre le moteur, le guide et le rendu de `src/game/roadArt.ts`.
-- `server/daily.ts` compte les victoires par pseudo et par journée à Paris. `server/dailyFile.ts` sauvegarde les résultats du serveur local.
+- `server/daily.ts` compte les victoires par pseudo au général et par journée à Paris. `server/dailyFile.ts` sauvegarde les résultats du serveur local.
 - `server/director.ts` choisit les temps forts pour tous les écrans. `src/game/camera.ts` calcule le cadrage et les transitions.
 - `src/audio.ts` gère l’écoute locale et le démarrage du son. `src/game/soundCues.ts` repère les nouveaux événements à proximité de la caméra. `src/game/soundMix.ts` joue la boucle locale `public/audio/pixel-night.mp3` et transforme de courts extraits de percussions et de clavier de ce morceau en bruitages avec Web Audio.
 - `src/game/nameplates.ts` projette les karts à l’écran et place les pseudos en tenant compte des autres karts, des objets et de la mini-carte.
+- `shared/gifts.ts` réunit les prix, les cadeaux et leurs conditions. `shared/prestige.ts` choisit les voitures. `src/game/garage.ts` dessine les nouvelles carrosseries et les portraits.
 - `shared/items.ts` définit les emplacements et les durées. `server/items.ts` résout les contacts, les ramassages et les cadeaux.
 - `server/projectiles.ts` calcule le premier mur rencontré et les contacts avec les karts en mouvement entre deux pas de simulation.
 - `src/game/champion.ts` dessine la berline du vainqueur. `src/game/powerFX.ts` anime les transformations, les traînées et les écrasements.

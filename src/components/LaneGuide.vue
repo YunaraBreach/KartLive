@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { gridFor, trackFor } from '../../shared/courses'
 import { laneAt, movesTo, upcoming, turnDelay, holdTime } from '../../shared/road'
-import { laps } from '../../shared/protocol'
 import { snapshot, send, drivers } from '../session'
 
 const props = defineProps<{ id: number; controls?: boolean }>()
@@ -15,7 +14,7 @@ const view = computed(() => {
   const steering = s.steering[props.id]
   const target = steering?.target ?? current
   const length = trackFor(s.course.layout).length
-  const next = upcoming(s.road, motion[0], laps, length)
+  const next = upcoming(s.road, motion[0], s.laps, length)
   const delta = next ? movesTo(next.strip, target) : 0
   const label = !next ? 'Arrivée' : next.strip.kind === 'pad' ? 'Boost' : 'Rampe'
   const direction =

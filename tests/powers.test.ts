@@ -130,7 +130,7 @@ for (const kind of powers) {
   })
 }
 
-test('croissance progressive, 50 % de distance supplémentaire et retour à la taille initiale', () => {
+test('croissance progressive, +50 % pour le géant, +60 % pour l’étoile et retour à la taille initiale', () => {
   assert.equal(giantScale(0), 1)
   assert.ok(giantScale(0.12) > 1)
   assert.ok(giantScale(2) > 2)
@@ -143,7 +143,11 @@ test('croissance progressive, 50 % de distance supplémentaire et retour à la t
     return run(race, tick).motion[0][0] - before.motion[0][0]
   })
   assert.ok(steps[1] > 0)
-  assert.ok(Math.abs(steps[0] - 1.5 * steps[1]) < 0.000003)
+  const ref = makeRace(),
+    start = run(ref, 7)
+  const step = run(ref, tick).motion[0][0] - start.motion[0][0]
+  assert.ok(Math.abs(steps[0] - 1.5 * step) < 0.000003)
+  assert.ok(Math.abs(steps[1] - 1.6 * step) < 0.000003)
 })
 
 test('le géant traverse la ligne, écrase une seule fois par adversaire et épargne les autres pouvoirs', () => {

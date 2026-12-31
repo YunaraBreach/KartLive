@@ -7,6 +7,7 @@ import { shellPoint } from '../game/itemFX'
 import { packId } from '../game/camera'
 import { drivers, snapshot } from '../session'
 
+import { metals, tier } from '../../shared/prestige'
 const shot = computed(() => snapshot.value?.camera.shot)
 const driver = computed(() => drivers.value[shot.value?.id ?? -1])
 const position = computed(() => (snapshot.value?.order.indexOf(shot.value?.id ?? -1) ?? -1) + 1)
@@ -14,7 +15,7 @@ const labels = {
   ...bonusNames,
   ...giftNames,
   steer: 'Changement de voie',
-  ramp: 'Tremplin',
+  welcome: 'Retour du champion',
   champion: 'Champion en titre',
   jump: 'Caisse piège',
   lead: 'En tête',
@@ -59,7 +60,9 @@ const dot = computed(() => dots.value[shot.value?.id ?? packId(snapshot.value?.o
     class="shot"
     :data-view="shot?.view ?? 'pack'"
     :style="{
-      '--car': shot && shot.id === snapshot?.champion ? '#ffda67' : colors[driver?.color ?? 0],
+      '--car':
+        metals[tier(snapshot?.ranks[shot?.id ?? -1] || snapshot?.medals[shot?.id ?? -1] || 0)] ??
+        colors[driver?.color ?? 0],
     }"
   >
     <div v-if="shot && driver" class="strap">

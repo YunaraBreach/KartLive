@@ -4,7 +4,14 @@ import { courseNames, skies } from '../../shared/courses'
 import { holdTime } from '../../shared/road'
 import { colors, laps } from '../../shared/protocol'
 import { snapshot as race, drivers, connected } from '../session'
-import { carPreview } from '../game/champion'
+import { preview } from '../game/garage'
+import { models, skinFor } from '../../shared/prestige'
+import Results from './Results.vue'
+import RaceEvent from './RaceEvent.vue'
+const defending = computed(() => {
+  const s = race.value
+  return skinFor(s?.ranks[s.champion ?? -1] ?? 0, 1)!
+})
 import Track from './Track.vue'
 import DailyLeaders from './DailyLeaders.vue'
 import ItemBanner from './ItemBanner.vue'
@@ -26,7 +33,7 @@ const turn = computed(() => {
 })
 const lap = computed(() => {
   const s = race.value
-  return s ? Math.max(1, Math.min(laps, 1 + Math.floor(s.motion[s.order[0]][0]))) : 1
+  return s ? Math.max(1, Math.min(s.laps, 1 + Math.floor(s.motion[s.order[0]][0]))) : 1
 })
 </script>
 
@@ -66,14 +73,14 @@ const lap = computed(() => {
           {{ race ? courseNames[race.course.layout].toUpperCase() : 'KARTLIVE' }}
         </div>
         <div class="lap">
-          TOUR <b>{{ lap }}/{{ laps }}</b>
+          TOUR <b>{{ lap }}/{{ race?.laps ?? laps }}</b>
         </div>
         <div class="field-size">{{ drivers.length }} KARTS</div>
       </div>
       <div class="playfield">
         <Track />
         <template v-if="connected && race?.stage === 'race' && !race.paused">
-          <ShotOverlay />
+          <RaceEvent :race="race" /><ShotOverlay />
           <ItemBanner />
         </template>
         <div v-if="!connected" class="cover">Connexion…</div>
@@ -87,14 +94,13 @@ const lap = computed(() => {
           </div>
           <strong :key="Math.ceil(race.remaining)">{{ Math.ceil(race.remaining) }}</strong>
           <aside v-if="race.champion !== null" class="prize">
-            <img :src="carPreview()" alt="" />
+            <img :src="preview(defending)" alt="" />
             <div>
-              <b>{{ drivers[race.champion]?.name }}</b><span>Au volant de l’Aurore GT</span>
+              <b>{{ drivers[race.champion]?.name }}</b><span>{{ models[defending] }}</span>
             </div>
           </aside>
         </div>
-        <div v-else-if="race?.stage === 'podium'" class="cover podium">
-          <small>COURSE {{ race.round }}</small>
+        <Results v-else-if="race?.stage === 'podium'" :race="race">
           <div class="confetti">
             <i
               v-for="n of 44"
@@ -107,18 +113,7 @@ const lap = computed(() => {
               }"
             ></i>
           </div>
-          <strong>ARRIVÉE !</strong>
-          <div v-for="(pilot, i) in top" :key="i" :style="{ color: colors[pilot.color] }">
-            {{ i + 1 }}. {{ pilot.name }}
-          </div>
-          <aside class="prize">
-            <img :src="carPreview()" alt="Berline blanche et or, toit panoramique" />
-            <div>
-              <b>Aurore GT</b> <span>Pour {{ top[0]?.name }} à la prochaine course</span>
-            </div>
-          </aside>
-          <small>Départ dans {{ Math.ceil(race.remaining) }} s</small>
-        </div>
+        </Results>
         <svg v-else-if="race?.lightning" class="lightning" viewBox="0 0 360 404">
           <path
             d="M97 -2l33 43-7 11 43 37-29 -4 40 51-23-8 43 76-14-58 14 6-29-47 20 7-34-40 7-14-39-60"
@@ -308,10 +303,6 @@ const lap = computed(() => {
 .starting strong {
   font-size: 16cqw;
 }
-.podium > div:not(.confetti) {
-  margin: 2cqw 0;
-  font: 900 italic 6cqw 'Exo 2';
-}
 .prize {
   display: flex;
   align-items: center;
@@ -354,9 +345,6 @@ const lap = computed(() => {
   color: #ffefcf;
   margin-top: 0.85cqw;
   overflow-wrap: anywhere;
-}
-.podium small:last-child {
-  margin-top: 1cqw;
 }
 @media (prefers-reduced-motion: no-preference) {
   .prize img {
@@ -534,7 +522,6 @@ const lap = computed(() => {
     }
   }
   .starting strong,
-  .podium strong,
   .go {
     animation: pop 0.25s ease-out;
   }

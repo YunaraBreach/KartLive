@@ -6,16 +6,19 @@ import { DailyWins, type DailyRecord } from './daily.ts'
 function load(file: string): DailyRecord | undefined {
   try {
     const data = JSON.parse(readFileSync(file, 'utf8'))
-    if (
-      typeof data?.day === 'string' &&
-      Array.isArray(data.entries) &&
-      data.entries.every(
-        (e: DailyRecord['entries'][number]) =>
+    const valid = (rows: unknown) =>
+      Array.isArray(rows) &&
+      rows.every(
+        (e) =>
           typeof e?.name === 'string' &&
           typeof e.bot === 'boolean' &&
           Number.isSafeInteger(e.wins) &&
           e.wins > 0,
       )
+    if (
+      typeof data?.day === 'string' &&
+      valid(data.entries) &&
+      (data.global === undefined || valid(data.global))
     )
       return data
     console.warn('KartLive — classement du jour illisible.', file)

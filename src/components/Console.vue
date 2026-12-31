@@ -4,6 +4,7 @@ import LaneGuide from './LaneGuide.vue'
 import GiftControls from './GiftControls.vue'
 import AudioControls from './AudioControls.vue'
 import CameraControls from './CameraControls.vue'
+import { metals, models, skinFor, tier, titles } from '../../shared/prestige'
 import { version } from '../../package.json'
 import { courseNames, skies, type Conditions } from '../../shared/courses'
 import { powerAt, giftNames } from '../../shared/items'
@@ -18,12 +19,35 @@ const id = computed(() =>
 )
 const joined = computed(() => drivers.value.filter((d) => !d.bot))
 const active = computed(() => race.value?.stage !== 'podium')
+const meWait = computed(() =>
+  Math.max(0, Math.ceil((race.value?.meReady[id.value] ?? 0) - (race.value?.elapsed ?? 0) - 1e-6)),
+)
+const flashWait = computed(() =>
+  Math.max(0, Math.ceil((race.value?.lightningReady ?? 0) - (race.value?.elapsed ?? 0) - 1e-6)),
+)
 const position = computed(() => (race.value?.order.indexOf(id.value) ?? -1) + 1)
+const prize = computed(() => {
+  const s = race.value
+  if (!s || s.stage === 'podium') return
+  const rank = s.ranks[id.value],
+    medal = s.medals[id.value],
+    skin = skinFor(rank, medal)
+  if (!skin) return
+  return {
+    color: metals[tier(rank || medal)],
+    model: models[skin],
+    badge: rank
+      ? 'N° ' + rank + ' · ' + titles[tier(rank)]
+      : 'Podium · ' + medal + (medal === 1 ? 'er' : 'e'),
+  }
+})
 const status = computed(() => {
   const s = race.value
   if (!s) return ''
   const power = powerAt(s.items, id.value, s.elapsed)
   if (power) return giftNames[power.kind]
+  if (s.specials.supers[id.value] != null) return 'Super turbo'
+  if (s.specials.triples[id.value] != null) return 'Triple turbo'
   const a = s.items.active[id.value]
   const labels = {
     ramp: 'En vol',
@@ -147,8 +171,8 @@ function submit() {
           <datalist id="racers">
             <option v-for="driver in joined" :key="driver.name">{{ driver.name }}</option>
           </datalist>
-          <button class="primary" :disabled="!active || !alias.trim()">
-            {{ id < 0 ? 'Rejoindre' : 'Repérer' }}
+          <button class="primary" :disabled="!active || !alias.trim() || meWait > 0">
+            {{ id < 0 ? 'Rejoindre' : meWait ? 'Repérer · ' + meWait + ' s' : 'Repérer' }}
           </button>
         </form>
         <div class="row driver" v-if="id >= 0 && race">
@@ -161,6 +185,7 @@ function submit() {
           >
         </div>
         <p v-else>Rejoins la grille pour prendre la place d’un bot.</p>
+        <p v-if="prize" :style="{ color: prize.color }">{{ prize.badge }} · {{ prize.model }}</p>
         <LaneGuide v-if="id >= 0" :id="id" controls />
         <div class="buttons powers">
           <button :disabled="!active || id < 0" @click="play('!boost')">
@@ -174,15 +199,14 @@ function submit() {
             </svg>
             Rose
           </button>
-          <button :disabled="!active || id < 0" @click="play('!eclair')">
+          <button :disabled="!active || id < 0 || flashWait > 0" @click="play('!éclair')">
             <svg viewBox="0 0 24 24">
               <path fill="#9a87fa" d="M3 8h3V5h3V3h6v2h3v3h3v6H3z" />
               <path fill="#68f3ff" d="M11 10h6l-4 5h4L8 24l2-6H7z" />
             </svg>
-            Éclair
+            Éclair {{ flashWait ? '· ' + flashWait + ' s' : '' }}
           </button>
         </div>
-        <GiftControls :id="id" :name="alias" />
         <form class="row chatline" @submit.prevent="submit">
           <input
             v-model="message"
@@ -195,6 +219,7 @@ function submit() {
         </form>
         <p v-if="error" class="issue" role="alert">{{ error }}</p>
         <p v-else>left et right déplacent le kart d’une voie. Vise les cases colorées.</p>
+        <GiftControls :id="id" :name="alias" />
       </section>
     </fieldset>
     <footer>

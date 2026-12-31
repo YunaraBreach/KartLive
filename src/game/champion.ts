@@ -89,8 +89,3 @@ export function sedan(paint = '#fffefa', lights = true) {
   shape('M-6 -5 L-5 -5 L-5 5 L-6 5Z M1 0 L-2 -2 L-2 2Z', '#fff2c0')
   return canvas
 }
-
-let preview: string
-export function carPreview() {
-  return (preview ??= sedan(undefined, false).toDataURL())
-}

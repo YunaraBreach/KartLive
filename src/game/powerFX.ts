@@ -53,26 +53,55 @@ export function specialFX(
   power: Transformation | undefined,
   champion: boolean,
   size: number,
+  rank = 0,
 ) {
   const star = power?.kind === 'star',
     giant = power?.kind === 'giant'
   const age = power ? t - power.at : t
   const head = hueFrame(age)
-  const tint = star ? rgb[head] : giant ? 0xff7a31 : 0xffd75a
+  const electric = rank === 2,
+    fire = rank === 3
+  const tint = star ? rgb[head] : giant ? 0xff7a31 : electric ? 0x37adff : fire ? 0xff681f : 0xffd75a
+  if (rank >= 4) {
+    for (let i = 0; i < 3; i++)
+      floor.fillStyle(0xac49ff, 0.18).fillCircle(o.x, o.y, (17 - 3 * i + Math.sin(t * 5)) * size)
+    floor.lineStyle(1.6 * size, 0xea7fff, 0.9).strokeCircle(o.x, o.y, 12 * size)
+    if (!power) return
+  }
   const radius = size * (champion ? 16 : 12)
   const reach = star ? 65 : giant ? 44 : 36
   const stripes = star ? 5 : 2
   for (let j = 0; j < stripes; j++) {
     const lane = o.lane + (j - (stripes - 1) / 2) * (star ? 2.75 : giant ? 10 : 9) * size
     let pt = track.locate(o.progress, lane)
-    const color = star ? rgb[(head + 3 * j) % rgb.length] : j ? 0xfff09a : tint
+    const color = star
+      ? rgb[(head + 3 * j) % rgb.length]
+      : electric
+        ? 0x4fc9ff
+        : fire
+          ? 0xff7624
+          : j
+            ? 0xfff09a
+            : tint
     for (let i = 1; i <= 8; i++) {
       const u = i / 8,
         fade = 1 - u * 0.97
-      const next = track.locate(o.progress - (u * reach) / track.length, lane)
+      const jitter =
+        !power && (electric || fire)
+          ? Math.sin(Math.floor(t * 15) + i * 4 + j) * size * (electric ? 3 : 1.6)
+          : 0
+      const next = track.locate(o.progress - (u * reach) / track.length, lane + jitter)
+      if (!power && electric)
+        floor.lineStyle(size * 6 * fade, 0x1268ff, fade * 0.65).lineBetween(pt.x, pt.y, next.x, next.y)
+      if (!power && fire) {
+        floor.fillStyle(0xff4010, fade).fillCircle(pt.x, pt.y, size * 5.2 * fade)
+        floor.fillStyle(0xffd235, fade).fillCircle(pt.x, pt.y, size * 3.3 * fade)
+      }
       floor
         .lineStyle((star ? 3.3 : giant ? 5 : 2.5) * size * fade, color, fade * 0.9)
         .lineBetween(pt.x, pt.y, next.x, next.y)
+      if (!power && electric)
+        floor.lineStyle(0.95 * size, 0xffffff, fade).lineBetween(pt.x, pt.y, next.x, next.y)
       pt = next
     }
   }

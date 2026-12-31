@@ -9,16 +9,18 @@ import {
   weatherTypes,
 } from '../shared/courses.ts'
 import type { Conditions } from '../shared/courses.ts'
-import {
-  laneAt,
-  laneOffset,
-  holdTime,
-  turnDelay,
-  footprint,
-  type Steering,
-  type Strip,
-} from '../shared/road.ts'
+import { laneAt, laneOffset, holdTime, turnDelay, type Steering, type Strip } from '../shared/road.ts'
 import { makeRoad, crossedStrip } from './road.ts'
+import {
+  catalog,
+  eventDuration,
+  isClassic,
+  tripleActive,
+  unavailable,
+  type Offer,
+  type Specials,
+} from '../shared/gifts.ts'
+import { sameDriver, skinFor, models, type Welcome } from '../shared/prestige.ts'
 import { DailyWins } from './daily.ts'
 import { Director } from './director.ts'
 import { RaceItems, type Kart } from './items.ts'
@@ -88,7 +90,32 @@ export class Race {
   private round = 0
   private road: Strip[] = []
   private steering: Record<number, Steering> = {}
-  private champion: number | null = null
+  private get champion() {
+    return this.podium[0] ?? null
+  }
+  private podium: (number | null)[] = []
+  private global: Snapshot['global'] = []
+  private ranks: Snapshot['ranks'] = {}
+  private welcome: Welcome | null = null
+  private welcomed = new Set<string>()
+  private goal = laps
+  private special!: Specials
+  private meReady: Record<number, number> = {}
+  private indexRanks() {
+    this.global = this.daily.overall()
+    this.ranks = {}
+    this.global.forEach((entry, index) => {
+      const id = this.drivers.findIndex((d) => sameDriver(d, entry))
+      if (id >= 0) this.ranks[id] = index + 1
+    })
+  }
+  private arrival(id: number) {
+    const rank = this.ranks[id]
+    if (!rank || rank > 3) return
+    this.welcome = { id, rank, at: this.elapsed }
+    this.director.onWelcome(this.elapsed, id)
+    this.notify(this.drivers[id].name, 'Retour du n° ' + rank + ' du classement', 2)
+  }
   private elapsed = 0
   private stage: Stage = 'grid'
   private remaining = 0
@@ -119,14 +146,16 @@ export class Race {
   private start(count: number) {
     // A restart in the middle of a race is not a win. Changes on the
     // starting grid may reorder the roster before the next green light.
-    const winner =
-      this.stage === 'podium'
-        ? this.drivers[this.order[0]]
-        : this.stage === 'grid' && this.champion !== null
-          ? this.drivers[this.champion]
-          : undefined
+    const prev =
+      this.stage === 'podium' ? this.order.slice(0, 3) : this.stage === 'grid' ? this.podium : []
+    const prizes = prev.map((id) => (id == null ? undefined : this.drivers[id]))
     const racers = this.drivers.filter((d) => !d.bot).slice(0, count)
-    if (winner && !winner.bot && !racers.includes(winner)) racers[count - 1] = winner
+    let tail = count - 1
+    for (const pilot of prizes) {
+      if (!pilot || pilot.bot || racers.includes(pilot)) continue
+      while (tail >= 0 && prizes.includes(racers[tail])) tail--
+      racers[tail--] = pilot
+    }
     if (!racers.length) racers.push({ name: 'Cam', bot: false, color: 0 })
     // Keep joined names unique even when they match a generated nickname.
     const taken = new Set(racers.map((d) => d.name.toLowerCase()))
@@ -134,12 +163,21 @@ export class Race {
       const next = bot(i)
       if (!taken.has(next.name.toLowerCase())) racers.push(next)
     }
-    if (winner?.bot && !racers.some((d) => d.name === winner.name) && racers.at(-1)?.bot)
-      racers[count - 1] = winner
-    const defending = winner
-      ? racers.findIndex((d) => d.name === winner.name && d.bot === winner.bot)
-      : -1
-    this.champion = defending < 0 ? null : defending
+    tail = racers.length - 1
+    for (const pilot of prizes) {
+      if (!pilot?.bot || racers.some((d) => sameDriver(d, pilot))) continue
+      while (tail >= 0 && (!racers[tail].bot || prizes.some((p) => p && sameDriver(p, racers[tail]))))
+        tail--
+      if (tail >= 0) racers[tail--] = pilot
+    }
+    this.podium = prizes.map((p) => {
+      const id = p ? racers.findIndex((d) => sameDriver(d, p)) : -1
+      return id < 0 ? null : id
+    })
+    this.goal = laps
+    this.special = { festival: null, lapChange: null, triples: {}, supers: {}, roseReady: {} }
+    this.meReady = {}
+    this.welcome = null
     const layout =
       this.preset === 'auto' ? different(layouts, this.course?.layout, this.random) : this.preset
     const weather =
@@ -149,6 +187,7 @@ export class Race {
     this.track = trackFor(layout)
     this.course = { layout, weather, preset: this.preset, forecast: this.forecast }
     this.drivers = racers
+    this.indexRanks()
     this.director.reset(racers)
     this.round++
     this.stage = 'grid'
@@ -240,15 +279,22 @@ export class Race {
     const { name } = input
     if (this.stage === 'podium') return 'La prochaine course va commencer.'
     let id = this.drivers.findIndex((d) => d.name.toLowerCase() === name.toLowerCase())
+    if (input.type === 'arrival') {
+      if (this.paused || this.stage !== 'race' || !this.ranks[id] || this.ranks[id] > 3)
+        return 'Choisis un champion du top 3 en course.'
+      this.arrival(id)
+      return
+    }
     if (input.type === 'chat' && input.command === '!play') {
-      if (id < 0) id = this.drivers.findIndex((d, i) => d.bot && i !== this.champion)
+      if (id < 0) id = this.drivers.findIndex((d, i) => d.bot && !this.podium.includes(i))
       if (id < 0) id = this.drivers.findIndex((d) => d.bot)
       if (id < 0) return 'Grille complète.'
       if (this.drivers[id].bot) {
-        if (id === this.champion) this.champion = null
+        this.podium = this.podium.map((p) => (p === id ? null : p))
         this.drivers = this.drivers.slice()
         this.drivers[id] = { ...this.drivers[id], name, bot: false }
         this.director.checkTarget(this.drivers)
+        this.indexRanks()
       }
     }
     if (id < 0 || this.drivers[id].bot) return 'Tape !play pour rejoindre la course.'
@@ -265,7 +311,8 @@ export class Race {
     if (input.type === 'gift') {
       if (this.paused || this.stage !== 'race') return 'Attends le départ ou reprends la course.'
       const leader = this.order[0]
-      const error = this.items.cast(input.gift, id, t, this.order, this.cars)
+      if (!isClassic(input.gift)) return this.extraGift(input.gift, id)
+      const error = this.items.cast(input.gift, id, t, this.order, this.cars, this.goal)
       if (error) return error
       if (isPower(input.gift)) {
         this.focusId = id
@@ -273,7 +320,7 @@ export class Race {
         this.director.onGift(t, id, input.gift)
         this.notify(
           driver.name,
-          giftNames[input.gift] + (input.gift === 'giant' ? ' • +50 %' : ' • Invincible'),
+          giftNames[input.gift] + (input.gift === 'giant' ? ' • +50 %' : ' • Invincible +60 %'),
           driver.color,
         )
         return
@@ -288,13 +335,13 @@ export class Race {
       this.director.onGift(t, this.focusId, input.gift)
       this.notify(
         driver.name,
-        (swap ? 'Échange avec ' : 'Carapace sur ') + this.drivers[leader].name,
+        (swap ? 'Échange avec ' : 'Missile sur ') + this.drivers[leader].name,
         driver.color,
       )
       return
     }
 
-    const { command } = input
+    const command = input.command === '!éclair' ? '!eclair' : input.command
     if (this.paused && command !== '!play' && command !== '!me') return 'La course est en pause.'
     if (command === 'left' || command === 'right' || command === '!left' || command === '!right') {
       if (this.stage !== 'race') return 'Attends le feu vert.'
@@ -306,18 +353,20 @@ export class Race {
       this.steering[id] = { target, until: t + holdTime, command: left ? 'left' : 'right' }
       this.focusId = id
       this.focusUntil = t + holdTime
-      this.director.onSteer(t, id, this.drivers)
+      this.director.onSteer(t, id)
       this.notify(driver.name, (left ? '← left' : 'right →') + ' · Voie ' + (target + 1), driver.color)
       return
     }
     const ready =
-      command === '!boost'
-        ? car.boostReady
-        : command === '!rose'
-          ? car.roseReady
-          : command === '!eclair'
-            ? this.items.lightningReady
-            : 0
+      command === '!me'
+        ? (this.meReady[id] ?? 0)
+        : command === '!boost'
+          ? car.boostReady
+          : command === '!rose'
+            ? car.roseReady
+            : command === '!eclair'
+              ? this.items.lightningReady
+              : 0
     if (ready - t > 0.0001) return 'Bonus disponible dans ' + Math.ceil(ready - t) + ' s.'
     this.focusId = id
     this.focusUntil = t + 5
@@ -327,12 +376,13 @@ export class Race {
         message = 'En piste !'
         break
       case '!me':
+        this.meReady[id] = t + timing.meDelay
         message = 'Kart repéré • ' + (this.order.indexOf(id) + 1) + ' / ' + this.cars.length
         break
       case '!boost':
       case '!rose': {
         const rose = command === '!rose'
-        if (rose) car.roseReady = t + timing.roseDelay
+        if (rose) this.special.roseReady[id] = car.roseReady = t + timing.roseDelay
         else car.boostReady = t + timing.boostDelay
         car.turboUntil = Math.max(car.turboUntil, this.elapsed + (rose ? 5 : 3))
         message = rose ? 'Rose simulée • Turbo 5 s' : 'Turbo activé • 3 s'
@@ -341,13 +391,75 @@ export class Race {
       case '!eclair':
         this.items.lightningReady = t + timing.lightningDelay
         for (const other of this.cars) {
-          if (other !== car && !this.items.power(other.id, t)) other.slowUntil = this.elapsed + 2.5
+          if (other !== car && !this.items.power(other.id, t))
+            other.slowUntil = this.elapsed + timing.lightning
         }
         this.lightningUntil = this.elapsed + 0.45
         message = 'Éclair • Peloton ralenti'
     }
     this.director.onCommand(this.elapsed, id, command)
     this.notify(driver.name, message, driver.color)
+    if (command === '!play' && this.ranks[id] <= 3 && !this.welcomed.has(driver.name.toLowerCase())) {
+      this.welcomed.add(driver.name.toLowerCase())
+      this.arrival(id)
+    }
+  }
+
+  private extraGift(kind: Offer, id: number) {
+    const error = unavailable(kind, id, this.snapshot())
+    if (error) return error
+    const t = this.elapsed,
+      pilot = this.drivers[id],
+      x = this.special
+    switch (kind) {
+      case 'rose':
+        return this.control({ type: 'chat', command: '!rose', name: pilot.name })
+      case 'bomb':
+      case 'invisible':
+        return this.control({ type: 'pickup', kind, name: pilot.name })
+      case 'shield':
+        this.items.shield(id, t)
+        break
+      case 'triple':
+        x.triples[id] = t
+        break
+      case 'super':
+        x.supers[id] = t
+        break
+      case 'addLap':
+      case 'removeLap': {
+        const delta = kind === 'addLap' ? 1 : -1
+        this.goal += delta
+        x.lapChange = { at: t, id, delta }
+        break
+      }
+      case 'galaxy':
+      case 'flood':
+      case 'lion':
+        x.festival = { kind, id, at: t }
+        break
+    }
+    this.focusId = id
+    this.focusUntil = t + 5
+    if (kind === 'triple' || kind === 'super') this.director.onCommand(t, id, '!boost')
+    if (kind === 'shield' || kind === 'lion') this.director.onCommand(t, id, '!me')
+    this.notify(pilot.name, catalog[kind].title, pilot.color)
+  }
+
+  private isFast(car: Kart) {
+    return (
+      this.elapsed < car.turboUntil ||
+      tripleActive(this.special.triples[car.id], this.elapsed) ||
+      this.special.supers[car.id] != null
+    )
+  }
+  private expireGifts() {
+    const x = this.special,
+      t = this.elapsed + 1e-8
+    if (x.festival && t >= x.festival.at + eventDuration) x.festival = null
+    if (this.welcome && t >= this.welcome.at + 4) this.welcome = null
+    for (const id in x.supers) if (t >= x.supers[id] + 6) delete x.supers[id]
+    for (const id in x.triples) if (t >= x.triples[id] + 8) delete x.triples[id]
   }
 
   private showBonus(kind: Bonus, id: number, manual = false) {
@@ -393,7 +505,7 @@ export class Race {
     const startPace = 1 + 0.22 * Math.max(0, 1 - this.elapsed / 12)
     // Back rows have further to go. Phase in their pace allowance over
     // the race to avoid compressing the grid in the first few corners.
-    const fraction = this.cars[this.order[0]].progress / laps
+    const fraction = this.cars[this.order[0]].progress / this.goal
     const ramp = Math.max(0, Math.min(1, (fraction - 0.25) * 2))
     const allowance = ramp * 0.91
     for (const id of this.order) {
@@ -406,8 +518,8 @@ export class Race {
       if (this.items.has(id, 'freeze', this.elapsed)) continue
       const jumping = this.items.has(id, 'jump', this.elapsed)
       const spinning = this.items.has(id, 'spin', this.elapsed)
-      const fast = this.elapsed < car.turboUntil
-      const slow = this.elapsed < car.slowUntil
+      const fast = this.isFast(car)
+      const slow = this.elapsed + 1e-8 < car.slowUntil
       const curve = this.track.sample(old).bend
       const wetTurn = Math.min(1, Math.abs(curve) * 140) * (1 - grip)
       const variation =
@@ -418,11 +530,19 @@ export class Race {
         variation *
         startPace *
         (1 - wetTurn) *
-        (spinning ? 0.3 : jumping ? 0.65 : fast ? 1.8 : 1) *
+        (spinning ? 0.3 : jumping ? 0.65 : this.special.supers[id] != null ? 2.2 : fast ? 1.8 : 1) *
         (slow ? 0.45 : 1) *
         (this.items.has(id, 'crush', this.elapsed) ? 0.5 : 1)
       car.speed += (target - car.speed) * 0.14
-      let step = car.speed * tick * (power?.kind === 'giant' ? 1.5 : 1)
+      const event = this.special.festival
+      const factor =
+        event?.kind === 'galaxy'
+          ? 1.2
+          : event?.kind === 'flood' && event.id !== id && !power && !flying && !jumping
+            ? 0.75
+            : 1
+      let step =
+        car.speed * tick * (power?.kind === 'giant' ? 1.5 : power?.kind === 'star' ? 1.6 : 1) * factor
       // Convert physical clearance to progress, compensating for the
       // shorter inside line on hairpins. Cars anticipate slower traffic.
       const clearance = this.grid.clearance
@@ -507,21 +627,12 @@ export class Race {
           car.offset,
         )
         if (strip && this.items.roadEffect(strip.kind, car, this.elapsed)) {
-          if (strip.kind === 'ramp') this.director.onRamp(this.elapsed, id, false)
           if (!this.drivers[id].bot)
             this.notify(
               this.drivers[id].name,
               strip.kind === 'pad' ? 'Boost au sol • 2 s' : 'Décollage !',
               strip.kind === 'pad' ? 2 : 0,
             )
-        }
-        // Frame the approach as well as the airborne kart.
-        for (const ramp of this.road) {
-          if (ramp.kind !== 'ramp') continue
-          const line = ramp.at - 76 / len
-          if (Math.floor(old - line) === Math.floor(car.progress - line)) continue
-          const { offset, width } = footprint(ramp, this.grid.lanes)
-          if (Math.abs(car.offset - offset) <= width / 2) this.director.onRamp(this.elapsed, id, true)
         }
       }
       const item = this.items.collect(car, old, this.elapsed, this.order)
@@ -563,31 +674,38 @@ export class Race {
       else {
         this.stage = 'race'
         this.remaining = 0
-        this.notify('Départ', laps + ' tours • Plein gaz !', 4)
-        if (this.champion !== null) {
+        this.notify('Départ', this.goal + ' tours • Plein gaz !', 4)
+        if (this.welcome) this.director.onWelcome(0, this.welcome.id)
+        else if (this.champion !== null) {
           this.director.onChampion(this.champion)
-          this.notify(this.drivers[this.champion].name, 'Berline du champion', 2)
+          this.notify(
+            this.drivers[this.champion].name,
+            models[skinFor(this.ranks[this.champion], 1)!],
+            2,
+          )
         }
       }
       return
     }
 
     this.elapsed += tick
+    this.expireGifts()
     const impact = this.items.update(this.elapsed, this.cars)
     if (impact)
       this.notify(
         this.drivers[impact.id].name,
-        impact.blocked ? 'Carapace bloquée' : 'Carapace • Arrêt 1,5 s',
+        impact.blocked ? 'Missile bloqué' : 'Missile • Arrêt 1,5 s',
         6,
       )
     this.advanceCars()
-    this.director.update(this.elapsed, this.order, this.cars, this.items.shots)
+    this.director.update(this.elapsed, this.order, this.cars, this.items.shots, this.goal)
     const first = this.cars[this.order[0]]
-    if (first.progress >= laps) {
+    if (first.progress >= this.goal) {
       this.stage = 'podium'
       this.remaining = 7
       const winner = this.drivers[first.id]
       const wins = this.daily.award(winner)
+      this.indexRanks()
       this.notify(winner.name, wins + (wins === 1 ? ' victoire' : ' victoires') + ' aujourd’hui', 2)
     } else if (this.elapsed >= this.nextEvent) {
       this.nextEvent = this.elapsed + 5
@@ -614,7 +732,7 @@ export class Race {
       motion: this.cars.map((c) => [
         Math.round(c.progress * 1e6) / 1e6,
         Math.round(c.offset * 10) / 10,
-        this.elapsed < c.slowUntil ? 2 : this.elapsed < c.turboUntil ? 1 : 0,
+        this.elapsed + 1e-8 < c.slowUntil ? 2 : this.isFast(c) ? 1 : 0,
       ]),
       order: [...this.order],
       course: this.course,
@@ -625,6 +743,19 @@ export class Race {
       lightning: this.lightningUntil > this.elapsed,
       activity: [...this.activity],
       daily: this.daily.leaders(),
+      global: this.global,
+      ranks: this.ranks,
+      medals: Object.fromEntries(this.podium.flatMap((id, i) => (id === null ? [] : [[id, i + 1]]))),
+      welcome: this.welcome,
+      laps: this.goal,
+      meReady: { ...this.meReady },
+      lightningReady: this.items.lightningReady,
+      specials: {
+        ...this.special,
+        triples: { ...this.special.triples },
+        supers: { ...this.special.supers },
+        roseReady: { ...this.special.roseReady },
+      },
     }
   }
 }

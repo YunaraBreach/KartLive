@@ -1,4 +1,6 @@
-import { bonuses, type Bonus, gifts, type Gift, type ItemState } from './items.ts'
+import { offers, type Offer, type Specials } from './gifts.ts'
+import type { Welcome } from './prestige.ts'
+import { bonuses, type Gift, type Bonus, type ItemState } from './items.ts'
 import { layouts, weatherTypes } from './courses.ts'
 import type { Strip, Steering } from './road.ts'
 import type { Conditions } from './courses.ts'
@@ -13,6 +15,7 @@ export const actions = [
   '!boost',
   '!rose',
   '!eclair',
+  '!éclair',
   'left',
   'right',
   '!left',
@@ -35,7 +38,7 @@ export type Shot = {
   view: 'drone' | 'chase'
   kind:
     | 'steer'
-    | 'ramp'
+    | 'welcome'
     | 'champion'
     | 'manual'
     | 'lead'
@@ -73,7 +76,8 @@ export type Control =
   | { type: 'density'; count: Density }
   | { type: 'restart' | 'pause' | 'resume' }
   | { type: 'pickup'; name: string; kind: Bonus }
-  | { type: 'gift'; name: string; gift: Gift }
+  | { type: 'arrival'; name: string }
+  | { type: 'gift'; name: string; gift: Offer }
   | { type: 'chat'; name: string; command: Command }
 
 export type Driver = { name: string; bot: boolean; color: number }
@@ -102,6 +106,14 @@ export interface Snapshot {
   lightning: boolean
   activity: Activity[]
   daily: DailyEntry[]
+  global: DailyEntry[]
+  ranks: Record<number, number>
+  medals: Record<number, number>
+  welcome: Welcome | null
+  laps: number
+  specials: Specials
+  meReady: Record<number, number>
+  lightningReady: number
 }
 
 export interface ServerEvents {
@@ -161,6 +173,8 @@ export function validControl(value: unknown): value is Control {
     case 'resume':
     case 'restart':
       return true
+    case 'arrival':
+      return 'name' in value && typeof value.name === 'string' && value.name.length <= 28
     case 'pickup':
     case 'gift':
     case 'chat':
@@ -171,7 +185,7 @@ export function validControl(value: unknown): value is Control {
         (value.type === 'pickup'
           ? 'kind' in value && bonuses.some((k) => k === value.kind)
           : value.type === 'gift'
-            ? 'gift' in value && gifts.some((g) => g === value.gift)
+            ? 'gift' in value && offers.some((g) => g === value.gift)
             : 'command' in value && actions.some((cmd) => cmd === value.command))
       )
     default:

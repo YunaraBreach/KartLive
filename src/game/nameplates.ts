@@ -1,3 +1,4 @@
+import { metals, tier } from '../../shared/prestige'
 import { powerAt } from '../../shared/items'
 import { colors, type Driver, type LabelMode, type Snapshot } from '../../shared/protocol'
 import type { Pose } from './camera'
@@ -110,11 +111,17 @@ export class Nameplates {
     const selected = focus == null ? undefined : s.items.active[focus]
     // Keep the map, shot caption and item ribbon readable.
     if (shot || s.camera.mode === 'auto') reserved.push({ x: 284, y: 6, w: 72, h: 77 })
+    if (
+      s.welcome ||
+      s.specials.festival ||
+      (s.specials.lapChange && s.elapsed - s.specials.lapChange.at < 3)
+    )
+      reserved.push({ x: 43, y: 81, w: 274, h: 55 })
     if (shot) reserved.push({ x: 6, y: 7, w: 198, h: 57 })
     if (
+      (focus != null && (s.specials.supers[focus] != null || s.specials.triples[focus] != null)) ||
       selected?.ramp ||
       selected?.pad ||
-      shot?.kind === 'ramp' ||
       (shot && focus != null && (!drivers[focus]?.bot || s.camera.target === drivers[focus]?.name)) ||
       s.items.swap ||
       s.items.shell ||
@@ -142,7 +149,7 @@ export class Nameplates {
       const { x, y } = screen(car.x / this.scale, car.y / this.scale)
       if (x < 0 || x > width || y < 0 || y > height) return
       const key = id === focus
-      const name = id === s.champion ? '★ ' + driver.name : driver.name
+      const name = (s.medals[id] ? '★ ' : '') + (s.ranks[id] >= 4 ? '◆ ' : '') + driver.name
       const style = font(key)
       const cacheKey = style + name
       let w = this.widths.get(cacheKey)
@@ -153,7 +160,7 @@ export class Nameplates {
       }
       const radius = Math.max(
         2.4,
-        ((s.champion === id ? 37 : 26) * car.scaleX * pose.zoom) / this.scale,
+        ((s.medals[id] || s.ranks[id] ? 37 : 26) * car.scaleX * pose.zoom) / this.scale,
       )
       let top = radius
       if (key) top = Math.max(top, (14 * pose.zoom) / Math.sqrt(Math.min(1, pose.zoom)))
@@ -166,7 +173,8 @@ export class Nameplates {
         gap: top + 4,
         w,
         h: key ? 17 : wide ? 13 : 14.5,
-        priority: (id === s.champion ? 14 : 0) + (!driver.bot ? 8 : 0) + (id === s.order[0] ? 4 : 0),
+        priority:
+          (s.medals[id] || s.ranks[id] ? 14 : 0) + (!driver.bot ? 8 : 0) + (id === s.order[0] ? 4 : 0),
       })
     })
     const tags = layout(anchors, reserved, mode, focus, this.visible)
@@ -183,13 +191,15 @@ export class Nameplates {
       ctx.globalAlpha = clamp((now - since - 80) / 100, 0, 1)
       if (!ctx.globalAlpha) continue
       const driver = drivers[id]
-      const color = id === s.champion ? '#ffdb68' : colors[driver.color]
+      const rank = s.ranks[id],
+        medal = s.medals[id],
+        color = metals[tier(rank || medal)] ?? colors[driver.color]
       const edge = below ? y : y + h
       ctx.fillStyle = key ? '#0c0a23' : '#09091ee8'
       ctx.beginPath()
       ctx.roundRect(x, y, w, h, 3)
       ctx.fill()
-      ctx.strokeStyle = key || id === s.champion ? color : '#ddd5ff50'
+      ctx.strokeStyle = key || rank || medal ? color : '#ddd5ff50'
       ctx.lineWidth = key ? 1.2 : 0.5
       ctx.stroke()
       ctx.fillStyle = color
@@ -199,13 +209,34 @@ export class Nameplates {
       ctx.lineTo(tip + 2.8, edge)
       ctx.fill()
       ctx.font = font(key)
-      ctx.fillStyle = id === s.champion ? '#ffe593' : '#ffffff'
-      ctx.fillText(
-        id === s.champion ? '★ ' + driver.name : driver.name,
-        x + w / 2,
-        y + h / 2 - 0.2,
-        w - 5,
-      )
+      const center = y + h / 2 - 0.2
+      let extra = 0
+      for (const [text, shade] of [
+        ['★', metals[medal - 1]],
+        ['◆', rank >= 4 ? metals[3] : null],
+      ] as const) {
+        if (!shade) continue
+        ctx.fillStyle = shade
+        ctx.fillText(text, x + extra + 9, center, 11)
+        extra += 12
+      }
+      ctx.fillStyle = (rank && rank <= 3) || (!rank && medal) ? color : '#fff'
+      ctx.fillText(driver.name, x + (w + extra) / 2, center, w - 5 - extra)
+      if (rank === 1) {
+        ctx.save()
+        ctx.translate(x + w / 2, y - 2 + Math.sin(s.elapsed * 5) * 1.3)
+        const crown = new Path2D('M-7 0L-9 -9L-4 -5L0 -11L4 -5L9 -9L7 0Z')
+        ctx.lineWidth = 2
+        ctx.strokeStyle = '#25132c'
+        ctx.stroke(crown)
+        ctx.fillStyle = metals[0]
+        ctx.fill(crown)
+        ctx.fillStyle = '#ff5463'
+        ctx.fillRect(-1.5, -5, 3, 3)
+        ctx.fillStyle = '#fff5b4'
+        ctx.fillRect(-6, -1, 12, 1)
+        ctx.restore()
+      }
     }
     ctx.globalAlpha = 1
   }

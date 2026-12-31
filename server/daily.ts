@@ -1,6 +1,7 @@
+import { sameDriver } from '../shared/prestige.ts'
 import type { DailyEntry, Driver } from '../shared/protocol.ts'
 
-export type DailyRecord = { day: string; entries: DailyEntry[] }
+export type DailyRecord = { day: string; entries: DailyEntry[]; global?: DailyEntry[] }
 const paris = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' })
 
 // One scoreboard for the server, independent of the roster and race clock.
@@ -13,7 +14,10 @@ export class DailyWins {
     saved?: DailyRecord,
     private save?: (record: DailyRecord) => void,
   ) {
-    this.record = saved ?? { day: paris.format(now()), entries: [] }
+    // Import the last available v0.9 day once, before a possible midnight reset.
+    this.record = saved
+      ? { ...saved, global: saved.global ?? saved.entries }
+      : { day: paris.format(now()), entries: [], global: [] }
     this.checkDate()
   }
 
@@ -24,22 +28,32 @@ export class DailyWins {
     this.second = second
     const day = paris.format(now)
     if (day !== this.record.day) {
-      this.record = { day, entries: [] }
+      this.record = { ...this.record, day, entries: [] }
       this.save?.(this.record)
     }
   }
 
   award({ name, bot }: Driver) {
     this.checkDate()
-    const key = name.toLowerCase()
-    const previous = this.record.entries.find((e) => e.bot === bot && e.name.toLowerCase() === key)
-    const winner = { name, bot, wins: (previous?.wins ?? 0) + 1 }
-    // Stable sort puts the most recent win first among equal scores.
-    const entries = [winner, ...this.record.entries.filter((e) => e !== previous)]
-    entries.sort((a, b) => b.wins - a.wins)
-    this.record = { day: this.record.day, entries }
+    const increment = (entries: DailyEntry[]) => {
+      const previous = entries.find((e) => sameDriver(e, { name, bot }))
+      const winner = { name, bot, wins: (previous?.wins ?? 0) + 1 }
+      const updated = [winner, ...entries.filter((e) => e !== previous)]
+      updated.sort((a, b) => b.wins - a.wins)
+      return { updated, wins: winner.wins }
+    }
+    const daily = increment(this.record.entries)
+    this.record = {
+      day: this.record.day,
+      entries: daily.updated,
+      global: increment(this.record.global ?? []).updated,
+    }
     this.save?.(this.record)
-    return winner.wins
+    return daily.wins
+  }
+
+  overall() {
+    return this.record.global?.slice(0, 10) ?? []
   }
 
   leaders() {

@@ -99,11 +99,15 @@ export class RaceItems {
     this.state.active[id] = { ...this.state.active[id], ...changes }
   }
 
-  cast(gift: Gift, id: number, t: number, order: number[], cars: Kart[]) {
+  shield(id: number, t: number) {
+    this.apply(id, { shield: t + timing.shield })
+  }
+
+  cast(gift: Gift, id: number, t: number, order: number[], cars: Kart[], goal = laps) {
     const leader = order[0]
     const first = cars[leader],
       sender = cars[id]
-    const error = giftProblem(gift, id, leader, laps - first.progress, t, this.state)
+    const error = giftProblem(gift, id, leader, goal - first.progress, t, this.state)
     if (error) return error
     if (isPower(gift)) {
       this.state.powers[id] = { kind: gift, at: t, hits: [] }

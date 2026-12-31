@@ -1,27 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  bonusNames,
-  bonusProblem,
-  bonusRules,
-  bonuses,
-  gifts,
-  giftProblem,
-  giftNames,
-  timing,
-  itemColors,
-} from '../../shared/items'
-import { laps } from '../../shared/protocol'
+import { bonusNames, bonusProblem, bonusRules, bonuses, timing, itemColors } from '../../shared/items'
+import { catalog, offers, unavailable } from '../../shared/gifts'
 import { iconUrl } from '../game/itemArt'
 import { drivers, send, snapshot } from '../session'
 
 const props = defineProps<{ id: number; name: string }>()
-const effects = {
-  swap: 'Prendre la 1ʳᵉ place',
-  shell: 'Arrêt du leader · 1,5 s',
-  giant: 'Écrase · +50 % · ' + timing.giant + ' s',
-  star: 'Invincible · ' + timing.star + ' s',
-}
 const leader = computed(() => drivers.value[snapshot.value?.order[0] ?? -1]?.name)
 const rules = computed(() => bonusRules(drivers.value.length))
 const help = {
@@ -43,15 +27,19 @@ const trials = computed(() => {
 })
 const options = computed(() => {
   const s = snapshot.value
-  return gifts.map((gift) => {
-    const problem =
-      !s || s.stage !== 'race'
-        ? 'En attente du départ'
-        : s.paused
-          ? 'Course en pause'
-          : giftProblem(gift, props.id, s.order[0], laps - s.motion[s.order[0]][0], s.elapsed, s.items)
-    return { gift, problem }
-  })
+  return offers.map((gift) => ({
+    gift,
+    item: catalog[gift],
+    problem: s ? unavailable(gift, props.id, s) : 'En attente',
+  }))
+})
+const champions = computed(() => {
+  const s = snapshot.value
+  if (!s) return []
+  return drivers.value
+    .map((d, i) => ({ name: d.name, rank: s.ranks[i] }))
+    .filter((d) => d.rank <= 3)
+    .sort((a, b) => a.rank - b.rank)
 })
 </script>
 <template>
@@ -61,17 +49,24 @@ const options = computed(() => {
     </div>
     <div class="options">
       <button
-        v-for="{ gift, problem } in options"
+        v-for="{ gift, item, problem } in options"
         :key="gift"
-        :aria-label="giftNames[gift]"
+        :data-gift="gift"
+        :aria-label="item.name"
         :disabled="!!problem"
-        :style="{ '--accent': itemColors[gift] }"
-        :title="problem || effects[gift]"
+        :style="{ '--accent': item.color }"
+        :title="problem || item.detail"
         @click="send({ type: 'gift', gift, name: name.trim() })"
       >
-        <img :src="iconUrl(gift)" alt="" />
+        <span class="glyph">{{ item.symbol }}</span>
         <span
-          >{{ giftNames[gift] }}<small>{{ problem || effects[gift] }}</small></span
+          >{{ item.name }}<small>{{ item.title }} · {{ item.detail }}</small>
+          <small v-if="item.coins"
+            >{{ item.coins.toLocaleString('fr-FR') }} {{ item.coins === 1 ? 'pièce' : 'pièces' }} ·
+            {{ item.price }} €</small
+          >
+          <small v-else>Tarif à définir</small>
+          <small v-if="problem" class="wait">{{ problem }}</small></span
         >
       </button>
     </div>
@@ -79,7 +74,26 @@ const options = computed(() => {
       Géant et Étoile protègent de tout sauf de l’échange royal. Une transformation toutes les
       {{ timing.powerDelay }} s par pilote.
     </p>
-    <p>Un échange par pilote et par course. Cadeaux bloqués à 70 % du dernier tour.</p>
+    <p>
+      Un échange par pilote et par course. Échange, missile, géant et étoile bloqués à 70 % du dernier
+      tour.
+    </p>
+    <p>
+      De 2 à 6 tours. Attends 15 s entre deux changements de distance. Tarifs indicatifs, aucun débit.
+    </p>
+    <details v-if="champions.length">
+      <summary>Simuler l’arrivée d’un champion</summary>
+      <div class="arrivals">
+        <button
+          v-for="d in champions"
+          :key="d.name"
+          :disabled="snapshot?.stage !== 'race' || snapshot.paused"
+          @click="send({ type: 'arrival', name: d.name })"
+        >
+          #{{ d.rank }} {{ d.name }}
+        </button>
+      </div>
+    </details>
     <div class="heading trials">
       <span>Bonus de piste</span
       ><small>{{ rules.copies }} de chaque · retour {{ rules.respawn }} s</small>
@@ -119,7 +133,7 @@ const options = computed(() => {
       </div>
       <div>
         <img :src="iconUrl('shield')" alt="" /><span
-          ><b>Bouclier · 5 s</b>Bloque une caisse piège ou une carapace.</span
+          ><b>Bouclier · 5 s</b>Bloque une caisse piège ou un missile.</span
         >
       </div>
       <div>
@@ -131,6 +145,30 @@ const options = computed(() => {
   </div>
 </template>
 <style scoped>
+.glyph {
+  font-size: 20px;
+}
+.wait {
+  color: #ffaabe;
+}
+.arrivals {
+  flex-wrap: wrap;
+  --accent: #ffdb62;
+}
+.options [data-gift='lion'] {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  text-align: left;
+  gap: 14px;
+}
+.options [data-gift='lion'] .glyph {
+  font-size: 32px;
+}
+.options button {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
 .gifts {
   margin-top: 14px;
   padding-top: 12px;

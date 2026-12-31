@@ -9,12 +9,7 @@ const guide = computed(() => {
   const s = snapshot.value
   if (!s?.camera.shot) return
   const id = s.camera.shot.id
-  if (
-    s.camera.shot?.kind === 'ramp' ||
-    s.camera.target === drivers.value[id]?.name ||
-    !drivers.value[id]?.bot
-  )
-    return id
+  if (s.camera.target === drivers.value[id]?.name || !drivers.value[id]?.bot) return id
 })
 const banner = computed(() => {
   const s = snapshot.value
@@ -39,11 +34,11 @@ const banner = computed(() => {
     const protection = blocked && powerAt(s.items, shell.target, shell.at + timing.flight)
     const left = Math.max(0, shell.at + timing.flight + (flight ? 0 : timing.freeze) - t)
     return {
-      icon: protection ? protection.kind : blocked ? ('shield' as const) : ('shell' as const),
+      icon: protection ? protection.kind : blocked ? ('shield' as const) : ('missile' as const),
       title: flight
-        ? 'Carapace en approche'
+        ? 'Missile en approche'
         : protection
-          ? 'Carapace bloquée'
+          ? 'Missile bloqué'
           : blocked
             ? 'Bouclier activé'
             : 'Kart immobilisé',
@@ -61,7 +56,7 @@ const banner = computed(() => {
     const hits = power.hits.length
     const detail =
       power.kind === 'star'
-        ? 'Invincible'
+        ? 'Invincible · +60 %'
         : '+50 %' + (hits ? ' · ' + hits + (hits > 1 ? ' écrasés' : ' écrasé') : '')
     return {
       icon: power.kind,
@@ -69,6 +64,22 @@ const banner = computed(() => {
       text: name(id),
       value: left.toFixed(1).replace('.', ',') + ' s',
       fraction: left / duration,
+    }
+  }
+  const turbo = s.specials.supers[id],
+    triple = s.specials.triples[id]
+  if (turbo != null || triple != null) {
+    const duration = turbo != null ? 6 : 8,
+      age = t - (turbo ?? triple)
+    return {
+      icon: 'pad' as const,
+      title: turbo != null ? 'Super turbo ×2,2' : 'Triple turbo · ' + (Math.floor(age / 3) + 1) + '/3',
+      text: name(id),
+      value:
+        Math.max(0, duration - age)
+          .toFixed(1)
+          .replace('.', ',') + ' s',
+      fraction: 1 - age / duration,
     }
   }
   for (const kind of ['ramp', 'pad'] as const) {

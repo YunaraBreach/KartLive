@@ -183,7 +183,7 @@ test('dans le trafic, la consigne attend une ouverture puis le kart décolle et 
   assert.equal(waiting.steering[0].target, 2)
   const hit = frames(r, 39)
   assert.equal(laneAt(hit.motion[0][1], 7), 2)
-  assert.equal(hit.camera.shot?.kind, 'ramp')
+  assert.equal(hit.camera.shot?.kind, 'steer')
   assert.equal(hit.camera.shot?.id, 0)
   const end = hit.items.active[0].ramp!
   assert.ok(Math.abs(end - hit.elapsed - timing.ramp) < 0.001)
@@ -195,13 +195,13 @@ test('dans le trafic, la consigne attend une ouverture puis le kart décolle et 
   assert.ok(landed.motion[0][0] > hit.motion[0][0])
   assert.ok(!landed.items.active[0]?.ramp)
 })
-test('le suivi d’un pilote dans le chat passe avant le saut d’un bot et respecte une caméra manuelle', () => {
+test('un tremplin ne déclenche aucun zoom et conserve la caméra en cours', () => {
   const r = setup(100, 'bay')
   frames(r, 249)
   assert.equal(steer(r, 'left'), undefined)
   assert.equal(r.snapshot().camera.shot?.id, 0)
   const s = frames(r, 72)
-  assert.equal(s.camera.shot?.kind, 'ramp')
+  assert.equal(s.camera.shot?.kind, 'steer')
   assert.equal(s.camera.shot?.id, 0)
   assert.ok(s.items.active[0].ramp)
   r.control({ type: 'view', mode: 'wide' })

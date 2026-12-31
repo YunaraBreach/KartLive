@@ -23,7 +23,9 @@ export const timing = {
   swapDelay: 18,
   shellDelay: 10,
   boostDelay: 7,
-  lightningDelay: 12,
+  lightningDelay: 15,
+  meDelay: 7,
+  lightning: 2,
   roseDelay: 6,
 }
 
@@ -32,7 +34,7 @@ export type Power = (typeof powers)[number]
 export const gifts = ['swap', 'shell', ...powers] as const
 export const giftNames = {
   swap: 'Échange royal',
-  shell: 'Carapace bleue',
+  shell: 'Missile du leader',
   giant: 'Géant',
   star: 'Étoile',
 }
