@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { driverKey, sameDriver } from '../../shared/prestige'
 import BotIcon from './BotIcon.vue'
 import type { DailyEntry, Driver } from '../../shared/protocol'
 
@@ -23,8 +24,8 @@ defineProps<{ entries: DailyEntry[]; winner?: Driver }>()
     <ol v-if="entries.length">
       <li
         v-for="(entry, i) in entries"
-        :key="Number(entry.bot) + entry.name"
-        :class="{ winner: winner?.name === entry.name && winner.bot === entry.bot }"
+        :key="driverKey(entry)"
+        :class="{ winner: winner && sameDriver(winner, entry) }"
       >
         <b>{{ i + 1 }}</b>
         <span class="pilot">

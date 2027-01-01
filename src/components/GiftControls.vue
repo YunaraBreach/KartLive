@@ -36,6 +36,10 @@ const trials = computed(() => {
           : bonusProblem(kind, props.id, s.order, s.elapsed, s.items),
   }))
 })
+function giftForDriver(gift: keyof typeof catalog) {
+  const tiktokId = drivers.value[props.id]?.tiktokId
+  send({ type: 'gift', gift, name: props.name.trim(), ...(tiktokId ? { tiktokId } : {}) })
+}
 const options = computed(() => {
   const s = snapshot.value
   return offers.map((gift) => ({
@@ -67,7 +71,7 @@ const champions = computed(() => {
         :disabled="!!problem"
         :style="{ '--accent': item.color }"
         :title="problem || item.detail"
-        @click="send({ type: 'gift', gift, name: name.trim() })"
+        @click="giftForDriver(gift)"
       >
         <span class="glyph">{{ item.symbol }}</span>
         <span
@@ -106,8 +110,15 @@ const champions = computed(() => {
     </details>
     <div class="heading trials">
       <span>Bonus de piste</span
-      ><small>{{ rules.copies }} de chaque · retour {{ rules.respawn }} s</small>
+      ><small
+        >{{ rules.copies }} de chaque · {{ snapshot?.event === 'chaos' ? 'invisibilité' : 'retour' }}
+        {{ rules.respawn }} s</small
+      >
     </div>
+    <p v-if="snapshot?.event === 'chaos'">
+      Chaos · Retour des bombes et missiles en
+      {{ (rules.respawn / 3).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) }} s.
+    </p>
     <div class="samples">
       <button
         v-for="{ kind, problem } in trials"
@@ -127,24 +138,28 @@ const champions = computed(() => {
       </button>
     </div>
     <p>Ramassage automatique en course. Clique pour simuler un ramassage avec le pilote sélectionné.</p>
-    <div class="heading trials">
-      <span>Bonus rares gratuits</span><small>1 tirage par tour</small>
-    </div>
+    <div class="heading trials"><span>Bonus rares gratuits</span><small>1 tirage par tour</small></div>
     <div class="samples rare">
-      <div v-for="kind in rareKinds" :key="kind"
+      <div
+        v-for="kind in rareKinds"
+        :key="kind"
         :style="{ '--accent': itemColors[kind] }"
-        :class="{ available: snapshot?.rare?.kind === kind }">
+        :class="{ available: snapshot?.rare?.kind === kind }"
+      >
         <img :src="iconUrl(kind)" alt="" />
         {{ rareNames[kind] }}
-        <small>{{ rareOdds[kind] }} % · {{ firstEligible(kind, drivers.length) + 1 }}ᵉ à {{ drivers.length }}ᵉ</small>
+        <small
+          >{{ rareOdds[kind] }} % · {{ firstEligible(kind, drivers.length) + 1 }}ᵉ à
+          {{ drivers.length }}ᵉ</small
+        >
       </div>
     </div>
     <p v-if="snapshot?.rare && snapshot.stage === 'race'" class="available-text">
       Sur la piste · {{ rareNames[snapshot.rare.kind] }}
     </p>
     <p>
-      Sur la piste, Géant et Étoile sont réservés au dernier quart du peloton. La bombe vise le
-      premier au moment du ramassage et l’arrête 1,5 s s’il est sans protection.
+      Sur la piste, Géant et Étoile sont réservés au dernier quart du peloton. La bombe vise le premier
+      au moment du ramassage et l’arrête 1,5 s s’il est sans protection.
     </p>
     <details>
       <summary>Objets sur la piste</summary>
@@ -162,7 +177,8 @@ const champions = computed(() => {
       </div>
       <div>
         <img :src="iconUrl('shield')" alt="" /><span
-          ><b>Bouclier · 5 s</b>Bloque une caisse piège, le missile du leader ou la bombe du leader.</span
+          ><b>Bouclier · 5 s</b>Bloque une caisse piège, le missile du leader ou la bombe du
+          leader.</span
         >
       </div>
       <div>

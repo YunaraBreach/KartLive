@@ -14,6 +14,7 @@ import { crate, kart, trail } from './art'
 import { city, bleed } from './city'
 import { CameraRig, packId } from './camera'
 import { Nameplates } from './nameplates'
+import { EventLayer } from './eventLayer'
 import { Effects } from './effects'
 import { gridFor, trackFor, world, type Layout } from '../../shared/courses'
 
@@ -33,7 +34,10 @@ class PixelCity extends Phaser.Scene {
   private floor!: Phaser.GameObjects.Graphics
   private air!: Phaser.GameObjects.Graphics
   private pointer!: Phaser.GameObjects.Graphics
-  constructor(private readonly names: Nameplates) {
+  constructor(
+    private readonly names: Nameplates,
+    private readonly eventLayer: EventLayer,
+  ) {
     super('PixelCity')
   }
   private before?: Snapshot
@@ -210,6 +214,11 @@ class PixelCity extends Phaser.Scene {
     this.effects.begin(t, data.stage === 'race', data.boxes, data.course.layout)
     this.pickups.forEach((box, i) => {
       const pulse = 0.98 + Math.sin(t * 5 + i) * 0.075
+      if (data.event === 'chaos' && data.boxes[i] && ['bomb', 'missile'].includes(boxes[i][2])) {
+        this.floor
+          .lineStyle(1.7, 0xff418a, 0.94)
+          .strokeCircle(box.x / scale, box.y / scale, 12 + pulse * 2)
+      }
       box
         .setVisible(data.boxes[i])
         .setScale(scale * (boxes[i][2] === 'turbo' ? 0.47 : 0.28) * pulse)
@@ -229,8 +238,12 @@ class PixelCity extends Phaser.Scene {
       this.floor.fillStyle(0x160d37, 0.87).fillCircle(x, y, 13)
       this.floor.lineStyle(1.4, tone, 0.95).strokeCircle(x, y, 13 + pulse * 0.7)
       for (let j = 0; j < 4; j++) {
-        const a = t * 2.2 + j * Math.PI / 2
-        this.floor.lineStyle(2, 0xfff6bd, 0.9).beginPath().arc(x, y, 16, a, a + 0.45).strokePath()
+        const a = t * 2.2 + (j * Math.PI) / 2
+        this.floor
+          .lineStyle(2, 0xfff6bd, 0.9)
+          .beginPath()
+          .arc(x, y, 16, a, a + 0.45)
+          .strokePath()
       }
     }
     // Pool the live images, independently of the pickups on the asphalt.
@@ -253,7 +266,9 @@ class PixelCity extends Phaser.Scene {
     if (shell?.outcome === 'flying') {
       const target = motion(shell.target)
       const point = projectile(this.air, shell, t, target.progress, target.lane, track)
-      this.shell.setTexture(shell.kind).setPosition(point.x * scale, point.y * scale)
+      this.shell
+        .setTexture(shell.kind)
+        .setPosition(point.x * scale, point.y * scale)
         .setRotation(shell.kind === 'leaderBomb' ? (t - shell.at) * 9 : point.angle + Math.PI / 2)
     }
     this.crown.setVisible(!!swap && swap.source === data.order[0])
@@ -330,21 +345,11 @@ class PixelCity extends Phaser.Scene {
           .setRotation(angle)
           .setScale(scale * size * (0.6 + 0.1 * Math.sin(t * 34 + i)), scale * size * 0.8)
       if (!lift && !frozen && !invisible)
-        this.effects.exhaust(
-          t,
-          i,
-          o.x,
-          o.y,
-          angle,
-          size * giant,
-          fx,
-          palette[driver.color],
-          focus,
-          bend,
-        )
+        this.effects.exhaust(t, i, o.x, o.y, angle, size * giant, fx, palette[driver.color], focus, bend)
       if (focus && !power && !champion && !lift) this.mark(i, x, y, t, pose.zoom, !!shot)
     })
     this.effects.end(t)
+    this.eventLayer.draw(data, pose, this.sprites, scale, t)
     soundFrame(data, pose, (id) => ({ x: this.sprites[id].x / scale, y: this.sprites[id].y / scale }))
     this.names.draw(
       data,
@@ -357,11 +362,11 @@ class PixelCity extends Phaser.Scene {
   }
 }
 
-export function mountGame(parent: HTMLElement, names: HTMLCanvasElement) {
+export function mountGame(parent: HTMLElement, names: HTMLCanvasElement, eventLayer: HTMLCanvasElement) {
   return new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
-    scene: new PixelCity(new Nameplates(names, scale)),
+    scene: new PixelCity(new Nameplates(names, scale), new EventLayer(eventLayer)),
     width: 360 * scale,
     height: 404 * scale,
     backgroundColor: '#171129',

@@ -1,4 +1,12 @@
-import { gifts, isPower, timing, type Bonus, type Projectile, type Gift, type RareKind } from '../shared/items.ts'
+import {
+  gifts,
+  isPower,
+  timing,
+  type Bonus,
+  type Projectile,
+  type Gift,
+  type RareKind,
+} from '../shared/items.ts'
 import { holdTime } from '../shared/road.ts'
 import { laps } from '../shared/protocol.ts'
 import type {
@@ -39,6 +47,10 @@ export class Director {
     this.lastId = -1
     this.finalStraight = false
     this.checkTarget(drivers)
+  }
+
+  rename(before: string, after: string) {
+    if (this.target === before) this.target = after
   }
 
   checkTarget(drivers: Driver[]) {

@@ -1,3 +1,4 @@
+import { blastRadius, type Meteor } from '../shared/events.ts'
 import { gridFor, trackFor } from '../shared/courses.ts'
 import { advanceShot, contact } from './projectiles.ts'
 import { drawRare } from './rare.ts'
@@ -58,6 +59,7 @@ export class RaceItems {
     private readonly track = trackFor('city'),
     count = 100,
     round = 1,
+    private chaos = false,
   ) {
     const grid = gridFor(count)
     this.kartScale = grid.kartScale
@@ -300,13 +302,33 @@ export class RaceItems {
     const id = shell.target
     const hidden = shell.kind === 'leaderBomb' && this.has(id, 'invisible', t)
     const blocked = hidden || this.absorb(id, t)
-    const protection = hidden ? 'invisible' : this.power(id, t)?.kind ?? 'shield'
+    const protection = hidden ? 'invisible' : (this.power(id, t)?.kind ?? 'shield')
     if (!blocked) {
       this.apply(id, { freeze: t + timing.freeze })
       cars[id].speed = 0
     }
-    this.state.shell = blocked ? { ...shell, outcome: 'blocked', protection } : { ...shell, outcome: 'hit' }
+    this.state.shell = blocked
+      ? { ...shell, outcome: 'blocked', protection }
+      : { ...shell, outcome: 'hit' }
     return { id, blocked }
+  }
+
+  explode(m: Meteor, cars: Kart[], t: number) {
+    const point = this.track.locate(m.at, m.offset)
+    for (const car of cars) {
+      const id = car.id
+      if (
+        this.has(id, 'ramp', t) ||
+        this.has(id, 'jump', t) ||
+        this.has(id, 'spin', t) ||
+        this.has(id, 'block', t)
+      )
+        continue
+      const pos = this.track.locate(car.progress, car.offset)
+      if (Math.hypot(pos.x - point.x, pos.y - point.y) > blastRadius || this.absorb(id, t)) continue
+      this.apply(id, { spin: t + timing.spin })
+      car.speed *= 0.3
+    }
   }
 
   roadEffect(kind: 'ramp' | 'pad', car: Kart, t: number) {
@@ -355,7 +377,7 @@ export class RaceItems {
       if (kind === 'bomb' || kind === 'missile' || kind === 'invisible') {
         // Keep a missile on the road if the first driver cannot lock on.
         if (this.activate(kind, car, t, order)) continue
-        this.ready[i] = t + this.rules.respawn
+        this.ready[i] = t + this.rules.respawn / (this.chaos && kind !== 'invisible' ? 3 : 1)
         return kind
       }
       if (kind === 'turbo') {

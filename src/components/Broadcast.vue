@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { events } from '../../shared/events'
 import { courseNames, skies } from '../../shared/courses'
 import { holdTime } from '../../shared/road'
 import { colors, laps } from '../../shared/protocol'
@@ -18,6 +19,7 @@ import GiftGuide from './GiftGuide.vue'
 import ItemBanner from './ItemBanner.vue'
 import ShotOverlay from './ShotOverlay.vue'
 
+const special = computed(() => (race.value?.event ? events[race.value.event] : null))
 const top = computed(
   () =>
     race.value?.order
@@ -43,7 +45,10 @@ const lap = computed(() => {
     <section class="feed">
       <div class="mast">
         <div class="wordmark"><i class="flag"></i>KART<em>LIVE</em></div>
-        <span v-if="race" class="weather">
+        <span v-if="special" class="event-chip" :style="{ color: special.color }"
+          >{{ special.icon }} {{ special.name }}</span
+        >
+        <span v-else-if="race" class="weather">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -87,8 +92,12 @@ const lap = computed(() => {
         <div v-if="!connected" class="cover">Connexion…</div>
         <div v-else-if="race?.paused" class="cover">Pause</div>
         <div v-else-if="race?.stage === 'grid'" class="cover starting">
+          <div v-if="special" class="special" :style="{ color: special.color }">
+            <b>{{ special.icon }} {{ special.name }}</b>
+            <span>{{ special.effect }}</span>
+          </div>
           <div class="tree">
-            <small>COURSE {{ race.round }}</small>
+            <small>COURSE {{ race.raceNumber }}</small>
             <div class="lamps">
               <i v-for="i of 3" :key="i" :class="{ lit: race.remaining <= 4 - i }"></i>
             </div>
@@ -153,7 +162,9 @@ const lap = computed(() => {
               <span v-else-if="full">Grille complète</span>
               <template v-else>
                 <strong>!play</strong>
-                <span>{{ race.stage === 'podium' && race.density === 'live' ? 'Prochaine course' : 'pour courir' }}</span>
+                <span>{{
+                  race.stage === 'podium' && race.density === 'live' ? 'Prochaine course' : 'pour courir'
+                }}</span>
               </template>
             </div>
           </div>
@@ -282,6 +293,30 @@ const lap = computed(() => {
   text-align: center;
   background: #0c0924bc;
   font: 400 4cqw 'Press Start 2P';
+}
+.event-chip {
+  font: 700 4cqw/1 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: 0.11cqw;
+}
+.special {
+  background: #0b0b26f0;
+  border: solid 0.45cqw currentColor;
+  box-shadow: 0 0.9cqw 0 #120627;
+  border-radius: 2cqw;
+  width: 78cqw;
+  padding: 2cqw;
+  margin: 0 auto 2cqw;
+  text-shadow: none;
+  text-transform: uppercase;
+  font: 900 italic 6cqw/1 'Exo 2';
+}
+.special span {
+  display: block;
+  color: white;
+  margin-top: 1cqw;
+  font: 700 4cqw/1 'Barlow Condensed';
+  letter-spacing: 0.14cqw;
 }
 .cover.starting {
   background: #07021c45;

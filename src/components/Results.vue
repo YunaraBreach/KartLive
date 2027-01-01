@@ -19,8 +19,8 @@ const board = computed(() => Array.from({ length: 10 }, (_, i) => props.race.glo
   <section class="results">
     <slot />
     <header>
-      <span>Course {{ race.round }}</span
-      ><b>ARRIVÉE !</b><span>{{ race.laps }} tours</span>
+      <span>Course {{ race.raceNumber }}</span
+      ><b>ARRIVÉE !</b><span>{{ race.event === 'grandPrix' ? '🏆 ×2' : race.laps + ' tours' }}</span>
     </header>
     <div class="podium">
       <article

@@ -177,12 +177,16 @@ test('migration du dernier jour disponible, minuit à Paris, redémarrage et ret
     assert.ok(!board.overall().some((p) => p.name === 'Bot1'))
     now += 3000
     assert.deepEqual(board.leaders(), [])
+    board.close()
     const next = openDailyWins(path, () => now)
     assert.equal(next.overall()[0].wins, 4)
     assert.equal(next.award(pilot('Bot1', true)), 1)
     assert.equal(next.overall()[1].wins, 2)
     next.award(pilot('CAM'))
-    assert.equal(openDailyWins(path, () => now).overall()[0].wins, 5)
+    next.close()
+    const restored = openDailyWins(path, () => now)
+    assert.equal(restored.overall()[0].wins, 5)
+    restored.close()
   } finally {
     rmSync(dir, { force: true, recursive: true })
   }

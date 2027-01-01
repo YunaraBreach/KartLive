@@ -6,10 +6,11 @@ import WeatherLayer from './WeatherLayer.vue'
 import { mountGame } from '../game/PixelCity'
 
 const container = ref<HTMLDivElement>()
+const eventLayer = ref<HTMLCanvasElement>()
 const names = ref<HTMLCanvasElement>()
 let game: ReturnType<typeof mountGame>
 onMounted(() => {
-  game = mountGame(container.value!, names.value!)
+  game = mountGame(container.value!, names.value!, eventLayer.value!)
 })
 onUnmounted(() => game?.destroy(true))
 </script>
@@ -24,6 +25,7 @@ onUnmounted(() => game?.destroy(true))
     "
   ></div>
   <WeatherLayer v-if="snapshot" />
+  <canvas ref="eventLayer" class="nameplates" width="720" height="808" aria-hidden="true"></canvas>
   <canvas ref="names" class="nameplates" width="1080" height="1212" aria-hidden="true"></canvas>
 </template>
 <style scoped>

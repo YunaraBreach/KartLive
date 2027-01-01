@@ -19,16 +19,22 @@ export function attachRace(http: HttpServer, race = new Race('live', Math.random
   })
 
   let roster = race.drivers
+  let revision = race.profileRevision
   function broadcast() {
     if (roster !== race.drivers) {
       roster = race.drivers
       io.emit('roster', roster)
+    }
+    if (revision !== race.profileRevision) {
+      revision = race.profileRevision
+      io.emit('profiles', race.profiles())
     }
     io.emit('frame', race.snapshot())
   }
 
   io.on('connection', (socket) => {
     socket.emit('roster', race.drivers)
+    socket.emit('profiles', race.profiles())
     socket.emit('frame', race.snapshot())
     socket.on('control', (input, reply) => {
       if (typeof reply !== 'function') return
@@ -54,6 +60,9 @@ export function attachRace(http: HttpServer, race = new Race('live', Math.random
       if (++steps % 2 === 0) broadcast()
     }
   }, 16)
-  http.once('close', () => clearInterval(clock))
+  http.once('close', () => {
+    clearInterval(clock)
+    race.close()
+  })
   return io
 }

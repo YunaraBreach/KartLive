@@ -72,8 +72,11 @@ test('les anciens scores des bots Live suivent leur nouveau pseudo sans toucher 
   assert.deepEqual(board.leaders(), renamed)
   assert.deepEqual(board.overall(), renamed)
   assert.equal(board.award(driver('nox_7', true)), 5)
-  assert.deepEqual(open().overall(), board.overall())
-  assert.deepEqual(open().leaders(), board.leaders())
+  board.close()
+  const restored = open()
+  assert.deepEqual(restored.overall(), board.overall())
+  assert.deepEqual(restored.leaders(), board.leaders())
+  restored.close()
 })
 
 test('le fichier conserve tous les scores entre deux démarrages, y compris hors du top 3', (t) => {
@@ -84,13 +87,17 @@ test('le fichier conserve tous les scores entre deux démarrages, y compris hors
   const open = () => openDailyWins(file, () => time)
   const before = open()
   for (const name of ['Cam', 'Sky', 'Riko', 'Milo']) before.award(driver(name))
+  before.close()
   const after = open()
   assert.deepEqual(after.leaders(), before.leaders())
   assert.equal(after.award(driver('Cam')), 2)
-  assert.equal(open().leaders()[0].wins, 2)
+  after.close()
+  const restored = open()
+  assert.equal(restored.leaders()[0].wins, 2)
   time += 1000
-  assert.deepEqual(open().leaders(), [])
-  assert.equal(open().award(driver('Cam')), 1)
+  assert.deepEqual(restored.leaders(), [])
+  assert.equal(restored.award(driver('Cam')), 1)
+  restored.close()
 })
 
 test('à minuit à Paris, le compteur repart à zéro même en pause ou en heure d’été', () => {

@@ -10,13 +10,32 @@ import { courseNames, skies, type Conditions } from '../../shared/courses'
 import { powerAt, giftNames } from '../../shared/items'
 import { actions, colors, densities, liveBotLimit, maxDrivers } from '../../shared/protocol'
 import type { Command } from '../../shared/protocol'
-import { connected, drivers, error, full, joined, send, snapshot as race, timer } from '../session'
+import { events, eventInterval, idleLimit } from '../../shared/events'
+import {
+  profiles,
+  connected,
+  drivers,
+  error,
+  full,
+  joined,
+  send,
+  snapshot as race,
+  timer,
+} from '../session'
 
+const identity = ref('')
+const stats = computed(() => profiles.value[id.value])
+const identified = computed(
+  () => !!identity.value && drivers.value.some((d) => d.tiktokId === identity.value),
+)
 const alias = ref('Cam')
 const message = ref('')
 const id = computed(() =>
   drivers.value.findIndex(
-    (p) => !p.bot && p.name.toLowerCase() === alias.value.trim().toLowerCase(),
+    (p) =>
+      !p.bot &&
+      (!identity.value || p.tiktokId === identity.value) &&
+      p.name.toLowerCase() === alias.value.trim().toLowerCase(),
   ),
 )
 const bots = computed(() => drivers.value.length - joined.value.length)
@@ -25,7 +44,9 @@ const queued = computed(() =>
   race.value?.waiting.some((n) => n.toLowerCase() === alias.value.trim().toLowerCase()),
 )
 const active = computed(() => race.value?.stage !== 'podium')
-const canJoin = computed(() => (active.value || live.value) && !full.value && !queued.value)
+const canJoin = computed(
+  () => (active.value || live.value) && (!full.value || identified.value) && !queued.value,
+)
 const meWait = computed(() =>
   Math.max(0, Math.ceil((race.value?.meReady[id.value] ?? 0) - (race.value?.elapsed ?? 0) - 1e-6)),
 )
@@ -91,7 +112,8 @@ function chooseWeather(event: Event) {
 }
 
 function play(command: Command) {
-  send({ type: 'chat', name: alias.value.trim(), command })
+  const tiktokId = identity.value || drivers.value[id.value]?.tiktokId
+  send({ type: 'chat', name: alias.value.trim(), command, ...(tiktokId ? { tiktokId } : {}) })
 }
 
 function submit() {
@@ -117,8 +139,25 @@ function submit() {
     <fieldset :disabled="!connected || !race">
       <section class="card">
         <div class="row">
-          <h2>Course {{ race?.round ?? '—' }}</h2>
+          <h2>Course {{ race?.raceNumber ?? '—' }}</h2>
           <div class="status" :class="{ waiting: !connected || race?.paused }">{{ stage }}</div>
+        </div>
+        <div
+          v-if="race"
+          class="event-info"
+          :style="{ '--tone': race.event ? events[race.event].color : '#63ffec' }"
+        >
+          <template v-if="race.event">
+            <b>{{ events[race.event].icon }} {{ events[race.event].name }}</b>
+            <span>{{ events[race.event].effect }}</span>
+          </template>
+          <template v-else>
+            <b
+              >Course spéciale n°
+              {{ race.raceNumber + eventInterval - (race.raceNumber % eventInterval) }}</b
+            >
+            <span>1 sur {{ eventInterval }}</span>
+          </template>
         </div>
         <div class="row density">
           <span>Grille</span>
@@ -142,8 +181,8 @@ function submit() {
           <strong>{{ drivers.length }} karts</strong>
         </div>
         <p v-if="live">
-          <b>Live simulé</b> · Les {{ liveBotLimit }} premiers joueurs remplacent les bots. Ensuite,
-          la grille s’agrandit jusqu’à {{ maxDrivers }} pilotes.
+          <b>Live simulé</b> · Les {{ liveBotLimit }} premiers joueurs remplacent les bots. Ensuite, la
+          grille s’agrandit jusqu’à {{ maxDrivers }} pilotes.
         </p>
         <p v-else>Test à effectif fixe · Les bots occupent toutes les places libres.</p>
         <div class="conditions">
@@ -164,7 +203,7 @@ function submit() {
             </select>
           </label>
         </div>
-        <p>Changer de grille ou de circuit relance la course. La météo s’applique immédiatement.</p>
+        <p>Changer de grille ou de circuit relance la même manche. Seules les arrivées comptent.</p>
         <div class="buttons">
           <button @click="send({ type: race?.paused ? 'resume' : 'pause' })">
             {{ race?.paused ? '▶ Reprendre' : 'Ⅱ Pause' }}
@@ -185,7 +224,23 @@ function submit() {
             >{{ joined.length }} inscrit{{ joined.length === 1 ? '' : 's' }}</span
           >
         </div>
-        <p>Change de pseudo pour ajouter un pilote.</p>
+        <details class="identity">
+          <summary>ID TikTok simulé {{ identity ? '· ' + identity : '· facultatif' }}</summary>
+          <input
+            v-model.trim="identity"
+            aria-label="ID TikTok simulé"
+            maxlength="32"
+            inputmode="numeric"
+            placeholder="Identifiant numérique fictif"
+          />
+          <p>
+            Garde le même ID et change de pseudo pour retrouver ton profil. Efface l’ID pour jouer sous
+            un pseudo local.
+          </p>
+          <button v-if="identity" :disabled="!alias.trim()" @click="play('!play')">
+            Identifier ce pilote
+          </button>
+        </details>
         <form class="row join" @submit.prevent="play(id < 0 ? '!play' : '!me')">
           <label>
             <span>@</span>
@@ -231,7 +286,26 @@ function submit() {
         <p v-else-if="live && !active">Rejoins la prochaine grille pendant le podium.</p>
         <p v-else-if="bots">Rejoins la grille pour prendre la place d’un bot.</p>
         <p v-else>Ton kart rejoindra le fond du peloton.</p>
+        <button v-if="live && !active && stats && stats.idle >= idleLimit" @click="play('!play')">
+          Garder ma place
+        </button>
         <p v-if="prize" :style="{ color: prize.color }">{{ prize.badge }} · {{ prize.model }}</p>
+        <div v-if="stats" class="history">
+          <div class="row">
+            <span>{{ stats.races }} course{{ stats.races === 1 ? '' : 's' }}</span>
+            <span>{{ stats.victories }} victoire{{ stats.victories === 1 ? '' : 's' }}</span>
+            <span>{{ stats.podiums }} podium{{ stats.podiums === 1 ? '' : 's' }}</span>
+          </div>
+          <p>Record {{ stats.best ? '#' + stats.best : '—' }} · Classement {{ stats.points }} pts</p>
+          <p v-if="live" :class="{ issue: stats.idle >= idleLimit - 1 }">
+            Inactivité {{ stats.idle }}/{{ idleLimit }} ·
+            {{
+              stats.idle >= idleLimit
+                ? 'Tape !play avant le prochain départ'
+                : 'Une commande ou un cadeau remet le compteur à zéro'
+            }}
+          </p>
+        </div>
         <LaneGuide v-if="id >= 0" :id="id" controls />
         <div class="buttons powers">
           <button :disabled="!active || id < 0" @click="play('!boost')">
@@ -282,6 +356,43 @@ function submit() {
 </template>
 
 <style scoped>
+.event-info,
+.history,
+.identity {
+  margin: 12px 0;
+  background: #100e26;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.event-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--tone);
+  border-left: 3px solid var(--tone);
+}
+.event-info span {
+  color: white;
+  text-align: right;
+}
+.identity summary {
+  color: #c7b9fa;
+  cursor: pointer;
+}
+.identity input {
+  margin-top: 8px;
+}
+.history .row {
+  color: var(--cyan);
+  font-weight: 700;
+  flex-wrap: wrap;
+}
+.history p {
+  margin-bottom: 0;
+}
+
 .panel {
   width: min(418px, 100%);
   display: flex;

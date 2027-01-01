@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.10.2 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.11.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.10.1 à la v0.10.2, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.10.2 à la v0.11.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Dans **Simuler le chat**, garder le pseudo proposé **Cam** ou en choisir un autre, puis cliquer sur **Rejoindre**. Le compteur passe de 30 à 29 bots.
@@ -21,6 +21,29 @@ Pour passer de la v0.10.1 à la v0.10.2, arrêter le serveur avec Ctrl+C, récup
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Courses événementielles · v0.11.0
+
+**Les courses 5, 10, 15 et suivantes, toutes les cinq manches, sont spéciales.** La régie indique le numéro de la prochaine manche spéciale. Le serveur tire au sort son effet à l’arrivée précédente. Seules les courses terminées avancent le compteur. Une relance manuelle ou un redémarrage du serveur conserve le tirage.
+
+| Événement | Effet pendant la course |
+| --- | --- |
+| 🌋 Apocalypse | Des cibles au sol annoncent la chute des météorites. L’impact ralentit les karts et les fait partir en tête-à-queue. Un saut, un bouclier ou une transformation invincible protège le pilote. |
+| 🧊 Verglas | L’adhérence passe à 45 % de celle de la météo en cours. Les karts glissent davantage en changeant de voie. |
+| ⚡ HyperSpeed | La vitesse de course est doublée. Les contacts et les ralentissements restent actifs. |
+| 💣 Chaos | Les bombes roulantes et les missiles guidés de piste réapparaissent trois fois plus souvent. Les cadeaux et les bonus rares gardent leurs règles habituelles. |
+| 🌙 Blackout | Le circuit s’assombrit. Les phares suivent les karts dans les virages. |
+| 🏆 Grand Prix | Le vainqueur marque deux points au classement du jour et au général. Sa fiche enregistre une seule victoire et un seul podium. |
+
+## Profils et inactivité · v0.11.0
+
+**Tester un changement de pseudo** dans la [régie](http://localhost:5173/admin) en ouvrant **Simuler le chat → ID TikTok simulé**. Saisis un numéro fictif comme `7312345678991234567`, choisis un pseudo et clique sur **Rejoindre**. Change le pseudo en gardant le même ID, puis clique sur **Identifier ce pilote**. Le kart, les résultats et les récompenses restent associés au même profil. Sans ID, la simulation utilise le pseudo local, sans distinguer les majuscules. Le futur connecteur TikTok devra fournir un ID stable. La régie ne vérifie aucun compte réel.
+
+**En mode Live**, après trois courses complètes sans commande ni cadeau, le pilote quitte la grille au départ suivant. La course de sa dernière interaction ne compte pas dans les trois. Pendant le podium, `!play` ou **Garder ma place** permet encore de rester. Les bots complètent la grille jusqu’à 30 karts. Avec 30 joueurs actifs ou plus, aucun bot n’est ajouté. Un pilote retiré peut revenir avec `!play` et retrouver son historique.
+
+**Sauvegarde locale** dans `.kartlive/kartlive.sqlite`, dans le dossier personnel de l’utilisateur. Le jeu y conserve les profils, les courses disputées, les victoires, les podiums, la meilleure place, les points, le dernier podium et le prochain événement. Les récompenses du top 10 suivent le classement. Les récompenses du podium restent valables pour la manche suivante uniquement. Après un redémarrage, il faut se réinscrire pour reprendre le volant.
+
+Au premier lancement, le jeu importe les scores encore disponibles dans `.kartlive/daily.json` et laisse ce fichier intact. Les anciens profils locaux restent distincts des profils avec ID, même à pseudo égal. Les anciens scores comptent comme des victoires. Le nombre de courses, les podiums, la meilleure place et le compteur des manches spéciales commencent avec la v0.11.0, car l’ancien fichier ne les enregistrait pas.
 
 ## Cadeaux et bonus rares · v0.10.2
 
@@ -52,17 +75,17 @@ La régie démarre en **Live** avec 30 bots et aucun joueur inscrit. Le compteur
 | 30 | 0 | 30 |
 | 31 à 200 | 0 | Un par joueur |
 
-- Chaque nouveau joueur prend le volant d’un bot et garde sa position, sa vitesse et ses effets en cours. Un deuxième `!play` avec le même pseudo, même écrit en majuscules, retrouve le même kart.
+- Chaque nouveau joueur prend le volant d’un bot et garde sa position, sa vitesse et ses effets en cours. Un deuxième `!play` avec le même ID ou, en mode local, le même pseudo retrouve le même kart.
 - À partir du 31ᵉ joueur, chaque inscription ajoute un kart en fond de peloton sans relancer la manche. Les voies et les objets restent ceux du départ jusqu’à la course suivante. À 200 joueurs, la grille est complète.
 - Pendant les sept secondes du podium, `!play` réserve une place pour la prochaine grille. Les résultats restent affichés au nom des pilotes qui ont terminé la course.
 - Les bots peuvent gagner, monter sur le podium et figurer dans les classements du jour et général. Un petit robot les identifie dans les deux classements. Les 30 pseudos fictifs sont définis dans [server/bots.ts](server/bots.ts). Leurs victoires précédentes suivent leur nouveau pseudo. Un joueur homonyme conserve ses propres scores et récompenses.
-- Les inscriptions restent actives d’une manche à l’autre. Ce mode prépare le futur live dans le simulateur local. Les arrivées et les départs de spectateurs TikTok ne sont pas encore détectés.
+- Les inscriptions restent actives tant que le pilote interagit au moins une fois toutes les trois courses. Les arrivées et les départs de spectateurs TikTok ne sont pas encore détectés.
 
 Les boutons **30**, **100** et **200** servent aux essais à effectif fixe. Les bots y remplissent toutes les places libres, avec **Cam** comme pilote de démonstration si personne ne participe. Revenir sur **Live** retire le pilote de démonstration et rétablit la limite de 30 bots.
 
 ## Classement général et podium · v0.10.0
 
-À l’arrivée, le podium présente les voitures de la prochaine manche. En dessous, le **top 10 général** compte toutes les victoires depuis le début du suivi local. Les places vacantes restent libres. Trois portraits de pilotes en pixel art sont attribués selon le pseudo. La simulation ne reçoit aucune photo TikTok.
+À l’arrivée, le podium présente les voitures de la prochaine manche. En dessous, le **top 10 général** cumule les points de victoire depuis le début du suivi local. Les places vacantes restent libres. Trois portraits de pilotes en pixel art sont attribués selon le pseudo. La simulation ne reçoit aucune photo TikTok.
 
 | Podium de la manche | Voiture pour la manche suivante | Étoile |
 | --- | --- | --- |
@@ -81,7 +104,7 @@ Les boutons **30**, **100** et **200** servent aux essais à effectif fixe. Les 
 
 Au premier `!play` d’un membre du top 3 général dans la session du serveur, la diffusion affiche son portrait, son titre et son pseudo pendant quatre secondes. En mode Auto, la caméra peut aussi le suivre. Pour rejouer la séquence, ouvre **Simuler l’arrivée d’un champion** sous les cadeaux. La régie propose les membres du top 3 en piste, bots compris.
 
-Les deux classements sont enregistrés dans le même fichier local. Au premier lancement de la v0.10.0, le général reprend les scores du dernier jour conservé par la v0.9.0. Les journées déjà effacées restent indisponibles. Le général survit à minuit et aux redémarrages. À nombre de victoires égal, la victoire la plus récente l’emporte.
+Les deux classements sont enregistrés dans SQLite. Le général survit à minuit et aux redémarrages. À nombre de points égal, la victoire la plus récente l’emporte.
 
 ## Cadeaux simulés et distance
 
@@ -111,9 +134,9 @@ Un seul événement Galaxy, Baleine ou Lion peut être actif à la fois. Le Lion
 
 ## Victoires du jour et turbos de piste · v0.9.0
 
-En bas à droite de la diffusion, **Victoires du jour** affiche les trois pilotes ayant remporté le plus de courses. Le premier à parcourir la distance prévue marque une victoire. À égalité, la victoire la plus récente passe devant. Un petit robot distingue les bots des joueurs inscrits. Un joueur qui reprend le pseudo d’un bot conserve son propre score.
+En bas à droite de la diffusion, **Victoires du jour** affiche les trois pilotes ayant le plus de points. Le premier à parcourir la distance prévue marque un point, ou deux en Grand Prix. À égalité, la victoire la plus récente passe devant. Un petit robot distingue les bots des joueurs inscrits. Un joueur qui reprend le pseudo d’un bot conserve son propre score.
 
-Le classement repart de zéro à **minuit, heure de Paris**. En cas de redémarrage du serveur, les résultats du jour sont relus dans `.kartlive/daily.json`, dans le dossier personnel de l’utilisateur qui lance le jeu. Le classement reste local à cet ordinateur. Une course interrompue ne donne aucune victoire. Une pause ou une reconnexion ne recompte jamais une arrivée.
+Le classement repart de zéro à **minuit, heure de Paris**. En cas de redémarrage du serveur, les résultats du jour sont relus dans `.kartlive/kartlive.sqlite`, dans le dossier personnel de l’utilisateur qui lance le jeu. Le classement reste local à cet ordinateur. Une course interrompue ne donne aucune victoire. Une pause ou une reconnexion ne recompte jamais une arrivée.
 
 Pour laisser plus de place aux changements de voie, chaque manche propose **9 ou 10 turbos à ramasser**. Sur cinq manches, chaque emplacement est actif trois fois, soit **48 emplacements actifs sur 80** au total (−40 %). Les cinq bandes à chevrons, la commande `!boost` et la Rose conservent leurs effets habituels.
 
@@ -279,7 +302,8 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `src/game/` contient la scène Phaser, les décors et les sprites dessinés en code.
 - `shared/courses.ts` décrit les tracés, la météo et la grille. Le serveur, les karts, le fond de piste et la mini-carte utilisent les mêmes coordonnées.
 - `server/road.ts` place les rampes et les bandes et détecte les passages. `shared/road.ts` partage leurs dimensions entre le moteur, le guide et le rendu de `src/game/roadArt.ts`.
-- `server/daily.ts` compte les victoires par pseudo au général et par journée à Paris. `server/dailyFile.ts` sauvegarde les résultats du serveur local.
+- `server/daily.ts` gère les profils, le classement général et le classement du jour à Paris. `server/dailyFile.ts` importe l’ancien JSON et sauvegarde chaque arrivée dans une transaction SQLite.
+- `shared/events.ts` définit les six événements et les seuils de fréquence et d’inactivité. `server/meteors.ts` calcule les impacts et `src/game/eventLayer.ts` dessine les météorites et les phares.
 - `server/director.ts` choisit les temps forts pour tous les écrans. `src/game/camera.ts` calcule le cadrage et les transitions.
 - `src/audio.ts` gère l’écoute locale et le démarrage du son. `src/game/soundCues.ts` repère les nouveaux événements à proximité de la caméra. `src/game/soundMix.ts` joue la boucle locale `public/audio/pixel-night.mp3` et transforme de courts extraits de percussions et de clavier de ce morceau en bruitages avec Web Audio.
 - `src/game/nameplates.ts` projette les karts à l’écran et place les pseudos en tenant compte des autres karts, des objets et de la mini-carte.

@@ -1,3 +1,4 @@
+import type { EventKind, Meteor, Stats } from './events.ts'
 import { offers, type Offer, type Specials } from './gifts.ts'
 import type { Welcome } from './prestige.ts'
 import { bonuses, type Gift, type Bonus, type ItemState, type RareDrop, type RareKind } from './items.ts'
@@ -82,17 +83,20 @@ export type Control =
   | { type: 'restart' | 'pause' | 'resume' }
   | { type: 'pickup'; name: string; kind: Bonus }
   | { type: 'arrival'; name: string }
-  | { type: 'gift'; name: string; gift: Offer }
-  | { type: 'chat'; name: string; command: Command }
+  | { type: 'gift'; name: string; tiktokId?: string; gift: Offer }
+  | { type: 'chat'; name: string; tiktokId?: string; command: Command }
 
-export type Driver = { name: string; bot: boolean; color: number }
-export type DailyEntry = Pick<Driver, 'name' | 'bot'> & { wins: number }
+export type Driver = { name: string; bot: boolean; color: number; tiktokId?: string }
+export type DailyEntry = Pick<Driver, 'name' | 'bot' | 'tiktokId'> & { wins: number }
 export type Activity = { id: number; sender: string; message: string; color: number }
 export type Stage = 'grid' | 'race' | 'podium'
 export type Motion = [progress: number, offset: number, effect: 0 | 1 | 2]
 
 export interface Snapshot {
   round: number
+  raceNumber: number
+  event: EventKind | null
+  meteors: Meteor[]
   density: GridMode
   waiting: string[]
   starters: number
@@ -127,6 +131,7 @@ export interface Snapshot {
 
 export interface ServerEvents {
   roster: (drivers: Driver[]) => void
+  profiles: (profiles: Record<number, Stats & { idle: number }>) => void
   frame: (snapshot: Snapshot) => void
 }
 
@@ -153,9 +158,7 @@ export function validControl(value: unknown): value is Control {
     case 'layout':
       return 'value' in value && (value.value === 'auto' || layouts.some((k) => k === value.value))
     case 'weather':
-      return (
-        'value' in value && (value.value === 'auto' || weatherTypes.some((k) => k === value.value))
-      )
+      return 'value' in value && (value.value === 'auto' || weatherTypes.some((k) => k === value.value))
     case 'labels':
       return 'mode' in value && labelModes.some((mode) => mode === value.mode)
     case 'view':
@@ -179,9 +182,7 @@ export function validControl(value: unknown): value is Control {
     case 'shake':
       return 'enabled' in value && typeof value.enabled === 'boolean'
     case 'density':
-      return (
-        'count' in value && (value.count === 'live' || densities.some((n) => value.count === n))
-      )
+      return 'count' in value && (value.count === 'live' || densities.some((n) => value.count === n))
     case 'pause':
     case 'resume':
     case 'restart':
@@ -194,6 +195,10 @@ export function validControl(value: unknown): value is Control {
       return (
         'name' in value &&
         typeof value.name === 'string' &&
+        (!('tiktokId' in value) ||
+          ((value.type === 'chat' || value.type === 'gift') &&
+            typeof value.tiktokId === 'string' &&
+            /^[0-9]{1,32}$/.test(value.tiktokId))) &&
         /^[\p{L}\p{N}_.-]{1,14}$/u.test(value.name) &&
         (value.type === 'pickup'
           ? 'kind' in value && bonuses.some((k) => k === value.kind)

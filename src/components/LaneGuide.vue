@@ -39,9 +39,7 @@ const view = computed(() => {
   const direction =
     delta < 0 ? '← left' : delta > 0 ? 'right →' : target !== current ? 'En cours' : 'Aligné'
   const blocked =
-    s.stage !== 'race' ||
-    s.paused ||
-    (!!steering && steering.until - holdTime + turnDelay > s.elapsed)
+    s.stage !== 'race' || s.paused || (!!steering && steering.until - holdTime + turnDelay > s.elapsed)
   return {
     current,
     target,
@@ -49,18 +47,20 @@ const view = computed(() => {
     blocked,
     label,
     goal,
-    tone: rare
-      ? itemColors[rare.kind]
-      : next?.strip.kind === 'ramp'
-        ? itemColors.ramp
-        : itemColors.pad,
+    tone: rare ? itemColors[rare.kind] : next?.strip.kind === 'ramp' ? itemColors.ramp : itemColors.pad,
     meters: Math.round((rare ? gap : (next?.gap ?? 0)) * length),
     hint: direction + (Math.abs(delta) > 1 ? ' ×' + Math.abs(delta) : ''),
   }
 })
 function turn(command: 'left' | 'right') {
   const pilot = drivers.value[props.id]
-  if (pilot) send({ type: 'chat', command, name: pilot.name })
+  if (pilot)
+    send({
+      type: 'chat',
+      command,
+      name: pilot.name,
+      ...(pilot.tiktokId ? { tiktokId: pilot.tiktokId } : {}),
+    })
 }
 </script>
 <template>

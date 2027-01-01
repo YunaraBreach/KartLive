@@ -1,8 +1,10 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { driverKey } from '../shared/prestige.ts'
 import { botHandle } from './bots.ts'
-import { DailyWins, type DailyRecord } from './daily.ts'
+import { DailyWins, importScores, type Profile, type Season, type DailyRecord } from './daily.ts'
 
 function load(file: string): DailyRecord | undefined {
   try {
@@ -34,20 +36,81 @@ function load(file: string): DailyRecord | undefined {
   }
 }
 
-// Only the local Socket.IO host writes, once per win or date change.
-// Rename a completed file so an interrupted write cannot truncate the board.
+// The JSON path is retained for migration and for isolated test directories.
 export function openDailyWins(
   file = join(homedir(), '.kartlive', 'daily.json'),
   now: () => number = Date.now,
 ) {
-  return new DailyWins(now, load(file), (record) => {
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  const db = new DatabaseSync(join(dirname(file), 'kartlive.sqlite'))
+  db.exec(`
+    PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS players(
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, bot INTEGER NOT NULL, tiktokId TEXT UNIQUE,
+      races INTEGER NOT NULL, victories INTEGER NOT NULL, podiums INTEGER NOT NULL,
+      best INTEGER NOT NULL, points INTEGER NOT NULL, day TEXT NOT NULL, today INTEGER NOT NULL,
+      lastWin INTEGER NOT NULL, lastDaily INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS season(
+      id INTEGER PRIMARY KEY CHECK(id=1), completed INTEGER NOT NULL, next TEXT, podium TEXT NOT NULL
+    );
+  `)
+  const put = db.prepare('INSERT OR REPLACE INTO players VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
+  const save = db.prepare('INSERT OR REPLACE INTO season VALUES(1,?,?,?)')
+  function commit(rows: Profile[], season: Season) {
+    db.exec('BEGIN IMMEDIATE')
     try {
-      mkdirSync(dirname(file), { recursive: true })
-      const temp = file + '.' + process.pid + '.tmp'
-      writeFileSync(temp, JSON.stringify(record), { mode: 0o600 })
-      renameSync(temp, file)
+      for (const p of rows)
+        put.run(
+          driverKey(p),
+          p.name,
+          +p.bot,
+          p.tiktokId ?? null,
+          p.races,
+          p.victories,
+          p.podiums,
+          p.best,
+          p.points,
+          p.day,
+          p.today,
+          p.lastWin,
+          p.lastDaily,
+        )
+      save.run(season.completed, season.next, JSON.stringify(season.podium))
+      db.exec('COMMIT')
     } catch (error) {
-      console.warn('KartLive — classement conservé en mémoire uniquement.', error)
+      db.exec('ROLLBACK')
+      throw error
     }
-  })
+  }
+  const state = db.prepare('SELECT * FROM season WHERE id=1').get()
+  const season: Season = state
+    ? {
+        completed: Number(state.completed),
+        next: state.next as Season['next'],
+        podium: JSON.parse(String(state.podium)),
+      }
+    : { completed: 0, next: null, podium: [] }
+  if (!state) {
+    const legacy = load(file)
+    commit(legacy ? importScores(legacy) : [], season)
+  }
+  const profiles = db
+    .prepare('SELECT * FROM players')
+    .all()
+    .map((row) => ({
+      name: String(row.name),
+      bot: !!row.bot,
+      ...(row.tiktokId ? { tiktokId: String(row.tiktokId) } : {}),
+      races: Number(row.races),
+      victories: Number(row.victories),
+      podiums: Number(row.podiums),
+      best: Number(row.best),
+      points: Number(row.points),
+      day: String(row.day),
+      today: Number(row.today),
+      lastWin: Number(row.lastWin),
+      lastDaily: Number(row.lastDaily),
+    }))
+  return new DailyWins(now, { profiles, season, commit, close: () => db.close() })
 }

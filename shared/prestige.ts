@@ -19,7 +19,12 @@ export function tier(rank: number) {
 export function skinFor(rank: number, medal: number): Skin | undefined {
   return rank > 0 && rank <= 10 ? globalCars[tier(rank)] : podiumCars[medal - 1]
 }
-export function sameDriver(a: Pick<Driver, 'name' | 'bot'>, b: Pick<Driver, 'name' | 'bot'>) {
-  return a.bot === b.bot && a.name.toLowerCase() === b.name.toLowerCase()
+type Identity = Pick<Driver, 'name' | 'bot' | 'tiktokId'>
+export function driverKey(d: Identity) {
+  if (d.bot) return 'bot/' + d.name.toLowerCase()
+  return d.tiktokId ? 'tt/' + d.tiktokId : 'local/' + d.name.toLowerCase()
+}
+export function sameDriver(a: Identity, b: Identity) {
+  return driverKey(a) === driverKey(b)
 }
 export type Welcome = { id: number; rank: number; at: number }

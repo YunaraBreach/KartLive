@@ -2,8 +2,10 @@ import { computed, ref, shallowRef } from 'vue'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import type { ClientEvents, Control, Driver, ServerEvents, Snapshot } from '../shared/protocol'
+import { idleLimit, type Stats } from '../shared/events'
 import { maxDrivers } from '../shared/protocol'
 
+export const profiles = shallowRef<Record<number, Stats & { idle: number }>>({})
 export const drivers = shallowRef<Driver[]>([])
 export const snapshot = shallowRef<Snapshot>()
 export const joined = computed(() => drivers.value.filter((d) => !d.bot))
@@ -11,12 +13,19 @@ export const full = computed(() => {
   const race = snapshot.value
   if (!race) return false
   const limit = race.density === 'live' ? maxDrivers : race.density
-  return joined.value.length + race.waiting.length >= limit
+  const leaving =
+    race.stage === 'podium' && race.density === 'live'
+      ? Object.values(profiles.value).filter((p) => p.idle >= idleLimit).length
+      : 0
+  return joined.value.length - leaving + race.waiting.length >= limit
 })
 export const connected = ref(false)
 export const error = ref('')
 const socket: Socket<ServerEvents, ClientEvents> = io({ transports: ['websocket'] })
 
+socket.on('profiles', (rows) => {
+  profiles.value = rows
+})
 socket.on('roster', (roster) => {
   drivers.value = roster
 })
