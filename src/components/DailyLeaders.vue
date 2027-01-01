@@ -34,24 +34,21 @@ defineProps<{ entries: DailyEntry[]; winner?: Driver }>()
         <strong :key="entry.wins">{{ entry.wins }}</strong>
       </li>
     </ol>
-    <p v-else>Qui décrochera la première victoire ?</p>
+    <p v-else>Qui gagnera la première course ?</p>
   </section>
 </template>
 
 <style scoped>
-.daily {
-  border-left: 0.35cqw solid #504379;
-  padding: 0 0.45cqw 0 2.4cqw;
-}
 h2 {
   display: flex;
   align-items: center;
-  gap: 1.55cqw;
+  gap: 1cqw;
   margin: 0;
   color: var(--yellow);
-  font: 700 3.4cqw/4cqw 'Barlow Condensed';
+  font: 700 3.15cqw/4cqw 'Barlow Condensed';
   text-transform: uppercase;
-  letter-spacing: 0.19cqw;
+  letter-spacing: 0.06cqw;
+  white-space: nowrap;
 }
 svg {
   width: 4cqw;
@@ -68,11 +65,11 @@ li {
   --medal: #ffb27b;
   display: grid;
   align-items: center;
-  gap: 1.5cqw;
-  grid-template-columns: 4cqw minmax(0, 1fr) auto;
-  height: 4.85cqw;
-  padding: 0 1.1cqw 0 0.5cqw;
-  font: 700 3.5cqw/1 'Exo 2';
+  gap: 0.85cqw;
+  grid-template-columns: 3.35cqw minmax(0, 1fr) auto;
+  height: 5.85cqw;
+  padding: 0 0.65cqw 0 0.5cqw;
+  font: 700 3.55cqw/1 'Barlow Condensed';
   border-radius: 0.8cqw;
   background: #9992e012;
 }
@@ -94,7 +91,7 @@ li b {
 .pilot {
   display: flex;
   align-items: center;
-  gap: 1.35cqw;
+  gap: 0.6cqw;
 }
 .pilot span {
   white-space: nowrap;
@@ -103,12 +100,12 @@ li b {
 }
 .pilot svg {
   flex: none;
-  width: 3.3cqw;
-  height: 2.8cqw;
+  width: 2.7cqw;
+  height: 2.25cqw;
   color: #a49ec9;
 }
 li strong {
-  font: italic 900 3.65cqw/1 'Exo 2';
+  font: italic 900 3.25cqw/1 'Exo 2';
   color: var(--medal);
   font-variant-numeric: tabular-nums;
 }

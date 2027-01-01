@@ -78,7 +78,7 @@ function changes(before: Snapshot, s: Snapshot) {
       events.push({ kind: 'missile', id: p.source, point: p })
   }
   if (current.shell && current.shell.at !== old.shell?.at)
-    events.push({ kind: 'missile', id: current.shell.source })
+    events.push({ kind: current.shell.kind === 'leaderBomb' ? 'bomb' : 'missile', id: current.shell.source })
   if (current.swap && current.swap.at !== old.swap?.at)
     events.push({ kind: 'sparkle', id: current.swap.source })
   return events

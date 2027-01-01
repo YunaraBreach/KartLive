@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { colors } from '../../shared/protocol'
 import { trackFor, world } from '../../shared/courses'
-import { bonusNames, giftNames } from '../../shared/items'
+import { bonusNames, giftNames, itemColors, rareNames } from '../../shared/items'
 import { shellPoint } from '../game/itemFX'
 import { packId } from '../game/camera'
 import { drivers, snapshot } from '../session'
@@ -14,6 +14,7 @@ const position = computed(() => (snapshot.value?.order.indexOf(shot.value?.id ??
 const labels = {
   ...bonusNames,
   ...giftNames,
+  ...rareNames,
   steer: 'Changement de voie',
   welcome: 'Retour du champion',
   champion: 'Champion en titre',
@@ -31,9 +32,14 @@ const reason = computed(() => {
   const s = shot.value
   if (!s) return ''
   if (s.kind === 'climb' && s.gain > 1) return 'Remontée +' + s.gain
+  if (s.fromTrack && s.kind !== 'leaderBomb') return labels[s.kind] + ' de piste'
   return labels[s.kind]
 })
 const track = computed(() => trackFor(snapshot.value?.course.layout ?? 'city'))
+const rare = computed(() => {
+  const drop = snapshot.value?.rare
+  if (drop) return { ...track.value.locate(drop.at), color: itemColors[drop.kind], name: rareNames[drop.kind] }
+})
 const dots = computed(() => {
   const state = snapshot.value
   if (!state || (!shot.value && state.camera.mode !== 'auto')) return []
@@ -85,6 +91,12 @@ const dot = computed(() => dots.value[shot.value?.id ?? packId(snapshot.value?.o
       <path :d="track.path" stroke="#a49bcb" stroke-width="22" fill="none" />
       <path d="M30 505h116" stroke="white" stroke-width="26" />
       <circle v-for="p in dots" :key="p.id" :cx="p.x" :cy="p.y" r="18" fill="#c7bfed" />
+      <path v-if="rare"
+        :transform="'translate(' + rare.x + ' ' + rare.y + ')'"
+        d="M0 -88 27 -26 88 0 27 26 0 88 -27 26 -88 0 -27 -26Z"
+        stroke="#140f30" stroke-width="16" :fill="rare.color">
+        <title>{{ rare.name }}</title>
+      </path>
       <circle
         v-if="secondary"
         :cx="secondary.x"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { gridFor, trackFor } from '../../shared/courses'
+import { firstEligible, itemColors, rareNames } from '../../shared/items'
 import { laneAt, movesTo, upcoming, turnDelay, holdTime } from '../../shared/road'
 import { snapshot, send, drivers } from '../session'
 
@@ -15,20 +16,45 @@ const view = computed(() => {
   const target = steering?.target ?? current
   const length = trackFor(s.course.layout).length
   const next = upcoming(s.road, motion[0], s.laps, length)
-  const delta = next ? movesTo(next.strip, target) : 0
-  const label = !next ? 'Arrivée' : next.strip.kind === 'pad' ? 'Boost' : 'Rampe'
+  const drop = s.rare
+  const gap = drop ? drop.at - motion[0] + Math.ceil(motion[0] - drop.at) : Infinity
+  const rare =
+    drop &&
+    gap < (next?.gap ?? Infinity) &&
+    motion[0] + gap < s.laps &&
+    s.order.indexOf(props.id) >= firstEligible(drop.kind, s.order.length)
+      ? drop
+      : null
+  const goal = rare ? { lane: laneAt(rare.offset, lanes), span: 1 } : next?.strip
+  const delta = goal ? movesTo(goal, target) : 0
+  const label = rare
+    ? rare.kind === 'leaderBomb'
+      ? 'Bombe 1er'
+      : rareNames[rare.kind]
+    : !next
+      ? 'Arrivée'
+      : next.strip.kind === 'pad'
+        ? 'Boost'
+        : 'Rampe'
   const direction =
     delta < 0 ? '← left' : delta > 0 ? 'right →' : target !== current ? 'En cours' : 'Aligné'
   const blocked =
-    s.stage !== 'race' || s.paused || (!!steering && steering.until - holdTime + turnDelay > s.elapsed)
+    s.stage !== 'race' ||
+    s.paused ||
+    (!!steering && steering.until - holdTime + turnDelay > s.elapsed)
   return {
     current,
     target,
     lanes,
     blocked,
     label,
-    strip: next?.strip,
-    meters: next ? Math.round(next.gap * length) : 0,
+    goal,
+    tone: rare
+      ? itemColors[rare.kind]
+      : next?.strip.kind === 'ramp'
+        ? itemColors.ramp
+        : itemColors.pad,
+    meters: Math.round((rare ? gap : (next?.gap ?? 0)) * length),
     hint: direction + (Math.abs(delta) > 1 ? ' ×' + Math.abs(delta) : ''),
   }
 })
@@ -38,12 +64,12 @@ function turn(command: 'left' | 'right') {
 }
 </script>
 <template>
-  <div v-if="view" :class="['guide', { controls: controls, flight: view.strip?.kind === 'ramp' }]">
+  <div v-if="view" class="guide" :class="{ controls }" :style="{ '--tone': view.tone }">
     <div class="info">
       <b
-        >{{ view.label }}<template v-if="view.strip"> · {{ view.meters }} m</template></b
+        >{{ view.label }}<template v-if="view.goal"> · {{ view.meters }} m</template></b
       >
-      <span v-if="view.strip">{{ view.hint }}</span>
+      <span v-if="view.goal">{{ view.hint }}</span>
       <span v-else>Dernière ligne</span>
       <em>Voie {{ view.current + 1 }}/{{ view.lanes }}</em>
     </div>
@@ -62,7 +88,7 @@ function turn(command: 'left' | 'right') {
           v-for="i in view.lanes"
           :key="i"
           :class="{
-            goal: view.strip && movesTo(view.strip, i - 1) === 0,
+            goal: view.goal && movesTo(view.goal, i - 1) === 0,
             car: i - 1 === view.current,
             pending: i - 1 === view.target && view.target !== view.current,
           }"
@@ -82,7 +108,6 @@ function turn(command: 'left' | 'right') {
 </template>
 <style scoped>
 .guide {
-  --tone: #ffca42;
   --track: #383552;
   font: 700 4cqw/1 'Barlow Condensed';
   color: white;
@@ -91,9 +116,6 @@ function turn(command: 'left' | 'right') {
   border: 1px solid #635384;
   border-radius: 0.55em;
   padding: 0.55em 0.75em 0.65em;
-}
-.flight {
-  --tone: #53fff3;
 }
 .guide:not(.controls) {
   position: absolute;

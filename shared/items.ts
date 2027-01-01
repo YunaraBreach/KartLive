@@ -57,8 +57,21 @@ export const itemColors = {
   ramp: '#53fff3',
   giant: '#ff8754',
   star: '#83fff3',
+  leaderBomb: '#ffac50',
 }
-export type Pickup = Exclude<keyof typeof itemColors, Gift | 'ramp' | 'pad'>
+export type Pickup = Exclude<keyof typeof itemColors, Gift | 'ramp' | 'pad' | 'leaderBomb'>
+
+// Percentages for one shared draw per lap, regardless of the number of drivers.
+export const rareKinds = ['giant', 'star', 'leaderBomb'] as const
+export type RareKind = (typeof rareKinds)[number]
+export const rareOdds = { giant: 12, star: 10, leaderBomb: 2 } as const
+export const rareNames = { giant: giftNames.giant, star: giftNames.star, leaderBomb: 'Bombe du leader' }
+export type RareDrop = { kind: RareKind; at: number; offset: number }
+
+// Zero-based position. Round the number of eligible drivers up (8 out of 30).
+export function firstEligible(kind: RareKind, count: number) {
+  return kind === 'leaderBomb' ? 1 : Math.max(1, Math.floor(count * 0.75))
+}
 
 export const bonuses = ['missile', 'bomb', 'invisible'] as const
 export type Bonus = (typeof bonuses)[number]
@@ -149,7 +162,13 @@ export type Impact =
 export type Status = Partial<Record<Impact, number>>
 type Cast = { source: number; target: number; at: number }
 export type Swap = Cast & { rank: number }
-export type Shell = Cast & { from: number; offset: number; outcome: 'flying' | 'blocked' | 'hit' }
+export type Shell = Cast & {
+  kind: 'missile' | 'leaderBomb'
+  from: number
+  offset: number
+  outcome: 'flying' | 'blocked' | 'hit'
+  protection?: Power | 'shield' | 'invisible'
+}
 export type Transformation = { kind: Power; at: number; hits: number[] }
 export type ItemState = {
   powers: Record<number, Transformation>

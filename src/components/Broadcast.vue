@@ -14,6 +14,7 @@ const defending = computed(() => {
 })
 import Track from './Track.vue'
 import DailyLeaders from './DailyLeaders.vue'
+import GiftGuide from './GiftGuide.vue'
 import ItemBanner from './ItemBanner.vue'
 import ShotOverlay from './ShotOverlay.vue'
 
@@ -136,31 +137,26 @@ const lap = computed(() => {
             <span :key="pilot.name">{{ pilot.name }}</span>
           </div>
         </div>
-        <div class="cta">
-          <i class="flag"></i>
-          <span v-if="turn"
-            ><strong>{{ turn.command === 'left' ? '← left' : 'right →' }}</strong> · Voie visée
-            {{ turn.target + 1 }}</span
-          >
-          <span v-else-if="race?.stage === 'race' && race.elapsed % 10 >= 4"
-            >Change de voie · <strong>left</strong> / <strong>right</strong></span
-          >
-          <span v-else-if="full">Grille complète</span>
-          <span v-else-if="race?.stage === 'podium' && race.density === 'live'">
-            <strong>!play</strong> pour la prochaine course
-          </span>
-          <span v-else>Tape <strong>!play</strong> pour courir</span>
-          <i class="flag"></i>
-        </div>
         <div v-if="race" class="feed-bottom">
-          <div class="ticker">
-            <div class="ticker-label">Fil de course</div>
-            <div v-for="event in race.activity.slice(0, 2)" :key="event.id" class="news">
-              <b :style="{ color: colors[event.color] }">{{ event.sender }}</b>
-              <span>{{ event.message }}</span>
+          <GiftGuide />
+          <div class="standings">
+            <DailyLeaders :entries="race.daily" :winner="race.stage === 'podium' ? top[0] : undefined" />
+            <div class="cta">
+              <template v-if="turn">
+                <strong>{{ turn.command === 'left' ? '← left' : 'right →' }}</strong>
+                <span>Voie visée {{ turn.target + 1 }}</span>
+              </template>
+              <template v-else-if="race.stage === 'race' && race.elapsed % 10 >= 4">
+                <span>Change de voie</span>
+                <strong>left / right</strong>
+              </template>
+              <span v-else-if="full">Grille complète</span>
+              <template v-else>
+                <strong>!play</strong>
+                <span>{{ race.stage === 'podium' && race.density === 'live' ? 'Prochaine course' : 'pour courir' }}</span>
+              </template>
             </div>
           </div>
-          <DailyLeaders :entries="race.daily" :winner="race.stage === 'podium' ? top[0] : undefined" />
         </div>
       </div>
     </section>
@@ -186,14 +182,13 @@ const lap = computed(() => {
 }
 .mast,
 .scoreline,
-.leaders,
-.ticker-label {
+.leaders {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .mast {
-  height: 11cqw;
+  height: 9.4cqw;
   padding: 0 4cqw;
   background: #0e0b21;
 }
@@ -231,8 +226,7 @@ const lap = computed(() => {
   height: 4.7cqw;
   color: #8ce4ff;
 }
-.demo,
-.ticker-label {
+.demo {
   font: 700 3.1cqw/1 'Barlow Condensed';
   letter-spacing: 0.28cqw;
   color: #b9b3d4;
@@ -251,7 +245,7 @@ const lap = computed(() => {
 }
 .scoreline {
   padding: 0 4cqw;
-  height: 11cqw;
+  height: 8.65cqw;
   border-top: 1px solid #624587;
   border-bottom: 1px solid #b05aff;
   background:
@@ -369,10 +363,10 @@ const lap = computed(() => {
   flex: 1;
   background: linear-gradient(#181437, #0e0b23);
   border-top: 1px solid #65499c;
-  padding: 0 3cqw;
+  padding: 0 2.6cqw;
 }
 .leaders {
-  height: 10.4cqw;
+  height: 8.1cqw;
   gap: 1.6cqw;
 }
 .leader {
@@ -404,56 +398,43 @@ const lap = computed(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.feed-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30.6cqw;
+  gap: 1.5cqw;
+  border-top: 0.3cqw solid #504379;
+  padding-top: 0.85cqw;
+}
+.standings {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding-left: 1.5cqw;
+  border-left: 0.3cqw solid #504379;
+}
 .cta {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 4cqw;
-  height: 10cqw;
-  background: var(--yellow);
+  justify-content: center;
+  height: 11.6cqw;
+  padding-bottom: 0.55cqw;
+  background: linear-gradient(110deg, #ffdb39, #fff17d);
   color: #171023;
-  box-shadow: inset 0 -0.8cqw #eb9939;
-  border-radius: 1.6cqw;
-  font: italic 900 4.6cqw 'Exo 2';
+  box-shadow: inset 0 -0.75cqw #eb9939;
+  border-radius: 1.4cqw;
+  font: italic 900 3.4cqw/1.1 'Exo 2';
 }
 .cta strong {
+  font-size: 4.5cqw;
   font-weight: 900;
   color: #891445;
 }
-.cta .flag {
-  opacity: 0.55;
-}
-.feed-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44cqw;
-  gap: 2cqw;
-  margin: 1.55cqw 0 0;
-}
-.ticker {
-  padding-left: 1cqw;
-}
-.ticker-label {
-  font-size: 3.2cqw;
-  line-height: 4cqw;
-  color: #bab1db;
+.cta span {
+  font: 700 3.55cqw/1 'Barlow Condensed';
   text-transform: uppercase;
 }
-.news {
-  margin-top: 0.55cqw;
-  font: 500 3.55cqw/3.65cqw 'Barlow Condensed';
-  color: #ddd9f5;
-}
-.news b,
-.news span {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.news b {
-  font: 700 3.28cqw/3.72cqw 'Exo 2';
-}
-
 .tree {
   background: #110d2a;
   border: 0.5cqw solid #77639f;
@@ -544,15 +525,6 @@ const lap = computed(() => {
     }
     to {
       opacity: 0;
-    }
-  }
-  .news {
-    animation: news 0.3s ease-out;
-  }
-  @keyframes news {
-    from {
-      opacity: 0.2;
-      transform: translateX(-1.6cqw);
     }
   }
   .leader span {

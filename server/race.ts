@@ -32,7 +32,7 @@ import { bot } from './bots.ts'
 import { DailyWins } from './daily.ts'
 import { Director } from './director.ts'
 import { RaceItems, type Kart } from './items.ts'
-import { bonusNames, giftNames, isPower, timing, type Bonus } from '../shared/items.ts'
+import { bonusNames, giftNames, isPower, rareNames, timing, type Bonus } from '../shared/items.ts'
 import {
   colors,
   initialMix,
@@ -559,6 +559,7 @@ export class Race {
   }
 
   private advanceCars() {
+    this.items.rollRare(this.elapsed, this.order, this.cars, this.goal, this.road, this.random)
     const before = this.items.positions(this.cars, this.elapsed)
     const grip = weatherGrip[this.course.weather]
     const len = this.track.length
@@ -710,6 +711,13 @@ export class Race {
             )
         }
       }
+      const rare = this.items.collectRare(car, old, this.elapsed, this.order, this.cars, this.goal)
+      if (rare) {
+        const target = rare === 'leaderBomb' ? this.order[0] : id
+        this.director.onRare(this.elapsed, target, rare)
+        this.notify(this.drivers[id].name, rareNames[rare] + ' • Bonus de piste', this.drivers[id].color)
+        continue
+      }
       const item = this.items.collect(car, old, this.elapsed, this.order)
       if (item === 'bomb' || item === 'missile' || item === 'invisible') this.showBonus(item, id)
       else if (item === 'jump') {
@@ -766,12 +774,16 @@ export class Race {
     this.elapsed += tick
     this.expireGifts()
     const impact = this.items.update(this.elapsed, this.cars)
-    if (impact)
+    if (impact) {
+      const bomb = this.items.leaderAttack?.kind === 'leaderBomb'
       this.notify(
         this.drivers[impact.id].name,
-        impact.blocked ? 'Missile bloqué' : 'Missile • Arrêt 1,5 s',
+        impact.blocked
+          ? bomb ? 'Bombe bloquée' : 'Missile bloqué'
+          : (bomb ? 'Bombe' : 'Missile') + ' • Arrêt 1,5 s',
         6,
       )
+    }
     this.advanceCars()
     this.director.update(this.elapsed, this.order, this.cars, this.items.shots, this.goal)
     const first = this.cars[this.order[0]]

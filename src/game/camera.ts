@@ -59,6 +59,7 @@ export class CameraRig {
         shot.kind === 'star' ||
         shot.kind === 'jump' ||
         shot.kind === 'bomb' ||
+        shot.kind === 'leaderBomb' ||
         shot.kind === 'missile' ||
         shot.kind === 'invisible') &&
       this.lastCut !== shot.since

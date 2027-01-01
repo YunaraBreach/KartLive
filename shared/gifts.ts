@@ -5,7 +5,7 @@ import type { Snapshot } from './protocol.ts'
 function offer(
   symbol: string,
   name: string,
-  coins: number | null,
+  coins: number,
   price: string,
   title: string,
   detail: string,
@@ -15,6 +15,8 @@ function offer(
 }
 export const catalog = {
   rose: offer('🌹', 'Rose', 1, '0,012', 'Turbo', '5 s de turbo', '#ff789a'),
+  addLap: offer('🎮', 'GG', 1, '0,012', '+1 tour', 'Prolonger la course', '#5af8ce'),
+  removeLap: offer('🎵', 'TikTok', 1, '0,012', '−1 tour', 'Raccourcir la course', '#ff89ab'),
   shield: offer('🫰', 'Finger Heart', 5, '0,059', 'Bouclier', 'Une parade · 5 s', '#54ffca'),
   triple: offer('🌷', 'Rosa', 10, '0,12', 'Triple turbo', '3 poussées de 2 s', '#ff9adb'),
   invisible: offer('🧴', 'Parfum', 20, '0,24', 'Invisibilité', 'Esquive · 8 s', '#c8afff'),
@@ -27,8 +29,6 @@ export const catalog = {
   galaxy: offer('🌌', 'Galaxy', 1000, '11,85', 'Tempête cosmique', 'Tous à +20 % · 8 s', '#c2acff'),
   flood: offer('🐋', 'Baleine', 2150, '25,48', 'Inondation', 'Rivaux à −25 % · 8 s', '#69d9ff'),
   lion: offer('🦁', 'Lion', 29999, '355,49', 'Hommage royal', 'Pluie d’or · 8 s', '#ffda5c'),
-  addLap: offer('＋', 'Tour supplémentaire', null, '', '+1 tour', 'Prolonger la course', '#5af8ce'),
-  removeLap: offer('−', 'Tour en moins', null, '', '−1 tour', 'Raccourcir la course', '#ff89ab'),
 }
 export type Offer = keyof typeof catalog
 export const offers = Object.keys(catalog) as Offer[]

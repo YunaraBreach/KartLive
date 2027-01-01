@@ -51,11 +51,18 @@ test('!me individuel pendant 7 s, éclair partagé entre les deux orthographes s
   assert.equal(chat(r, '!eclair', 'Pia'), undefined)
   assert.ok(chat(r, '!éclair'))
 })
-test('les treize cadeaux et les deux changements de distance sont les seuls cadeaux de la régie', () => {
+test('les quinze cadeaux tarifés de la régie, dont GG et TikTok à une pièce', () => {
   assert.deepEqual(
     offers.map((k) => catalog[k].coins),
-    [1, 5, 10, 20, 30, 99, 100, 199, 299, 500, 1000, 2150, 29999, null, null],
+    [1, 1, 1, 5, 10, 20, 30, 99, 100, 199, 299, 500, 1000, 2150, 29999],
   )
+  for (const key of ['addLap', 'removeLap'] as const) {
+    const item = catalog[key]
+    assert.equal(item.name, key === 'addLap' ? 'GG' : 'TikTok')
+    assert.equal(item.symbol, key === 'addLap' ? '🎮' : '🎵')
+    assert.equal(item.title, key === 'addLap' ? '+1 tour' : '−1 tour')
+    assert.equal(item.price, catalog.rose.price)
+  }
   for (const gift of offers) {
     assert.ok(validControl({ type: 'gift', gift, name: 'Cam' }))
     assert.equal(validControl({ type: 'chat', command: '!' + gift, name: 'Cam' }), gift === 'rose')

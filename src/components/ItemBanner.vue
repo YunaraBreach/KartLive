@@ -31,17 +31,13 @@ const banner = computed(() => {
   if (shell) {
     const flight = shell.outcome === 'flying'
     const blocked = shell.outcome === 'blocked'
-    const protection = blocked && powerAt(s.items, shell.target, shell.at + timing.flight)
+    const bomb = shell.kind === 'leaderBomb'
+    const incoming = bomb ? 'Bombe du leader' : 'Missile en approche'
+    const defended = bomb ? 'Bombe évitée' : 'Missile bloqué'
     const left = Math.max(0, shell.at + timing.flight + (flight ? 0 : timing.freeze) - t)
     return {
-      icon: protection ? protection.kind : blocked ? ('shield' as const) : ('missile' as const),
-      title: flight
-        ? 'Missile en approche'
-        : protection
-          ? 'Missile bloqué'
-          : blocked
-            ? 'Bouclier activé'
-            : 'Kart immobilisé',
+      icon: shell.protection ?? shell.kind,
+      title: flight ? incoming : shell.protection === 'shield' ? 'Bouclier activé' : blocked ? defended : 'Kart immobilisé',
       text: flight ? name(shell.source) + ' vise ' + name(shell.target) : name(shell.target),
       value: blocked ? 'Paré !' : left.toFixed(1).replace('.', ',') + ' s',
       fraction: left / (flight ? timing.flight : timing.freeze),

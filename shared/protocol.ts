@@ -1,6 +1,6 @@
 import { offers, type Offer, type Specials } from './gifts.ts'
 import type { Welcome } from './prestige.ts'
-import { bonuses, type Gift, type Bonus, type ItemState } from './items.ts'
+import { bonuses, type Gift, type Bonus, type ItemState, type RareDrop, type RareKind } from './items.ts'
 import { layouts, weatherTypes } from './courses.ts'
 import type { Strip, Steering } from './road.ts'
 import type { Conditions } from './courses.ts'
@@ -53,7 +53,9 @@ export type Shot = {
     | 'duel'
     | 'jump'
     | Gift
+    | RareKind
     | Bonus
+  fromTrack?: boolean
   gain: number
   since: number
   until: number | null
@@ -108,6 +110,7 @@ export interface Snapshot {
   sound: SoundMix
   focus: number | null
   boxes: boolean[]
+  rare: RareDrop | null
   items: ItemState
   lightning: boolean
   activity: Activity[]

@@ -46,8 +46,9 @@ export function shellPoint(shell: Shell, t: number, p: number, lane: number, tra
 
 export function projectile(g: Layer, shell: Shell, t: number, p: number, lane: number, track: Track) {
   const target = track.locate(p, lane)
+  const bomb = shell.kind === 'leaderBomb'
   const radius = 14 + Math.cos(t * 10) * 1.5
-  g.lineStyle(1.4, 0x68dfff, 0.95).strokeCircle(target.x, target.y, radius)
+  g.lineStyle(1.4, bomb ? 0xffb533 : 0x68dfff, 0.95).strokeCircle(target.x, target.y, radius)
   for (let i = 0; i < 4; i++) {
     const a = t * 3 + (i * Math.PI) / 2
     const c = Math.cos(a),
@@ -64,9 +65,9 @@ export function projectile(g: Layer, shell: Shell, t: number, p: number, lane: n
   for (let i = 1; i <= 13; i++) {
     const prev = shellPoint(shell, t - i * 0.014, p, lane, track)
     const f = 1 - i / 14
-    g.lineStyle(8 * f, 0x237cff, 0.62 * f)
+    g.lineStyle(8 * f, bomb ? 0xff7031 : 0x237cff, 0.62 * f)
       .lineBetween(pos.x, pos.y, prev.x, prev.y)
-      .lineStyle(2 * f, 0xd3ffff, f)
+      .lineStyle(2 * f, bomb ? 0xffea95 : 0xd3ffff, f)
       .lineBetween(pos.x, pos.y, prev.x, prev.y)
     pos = prev
   }
@@ -225,6 +226,10 @@ export function kartFX(
   if (bump > t) burst(g, x, y, 1 - (bump - t) / timing.contact, 0xffae3e, 13)
   if (freeze > t) {
     const f = 1 - (freeze - t) / timing.freeze
+    if (state.shell?.kind === 'leaderBomb' && state.shell.target === id) {
+      burst(g, x, y, f * 2.7, 0xff732a, 45)
+      burst(g, x, y, f * 4.1, 0xffed86, 31)
+    }
     burst(g, x, y, f * 4, 0x5cdaff, 33)
     const alpha = Math.min(1, (freeze - t) * 5)
     floor.fillStyle(0x408aff, 0.42 * alpha).fillCircle(x, y, 15)

@@ -25,7 +25,7 @@ export function footprint(strip: Strip, lanes: number) {
 }
 
 // Signed number of one-lane moves to the nearest edge of a strip.
-export function movesTo(strip: Strip, lane: number) {
+export function movesTo(strip: Pick<Strip, 'lane' | 'span'>, lane: number) {
   return Math.max(strip.lane, Math.min(strip.lane + strip.span - 1, lane)) - lane
 }
 export function upcoming(road: Strip[], progress: number, laps: number, length: number) {

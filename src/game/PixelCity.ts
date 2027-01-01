@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { bonuses, boxes, timing, powerAt, giantScale } from '../../shared/items'
+import { bonuses, boxes, timing, powerAt, giantScale, rareKinds, itemColors } from '../../shared/items'
 import { colors, snapshotInterval } from '../../shared/protocol'
 import type { Snapshot } from '../../shared/protocol'
 import { soundFrame } from '../audio'
@@ -26,6 +26,7 @@ class PixelCity extends Phaser.Scene {
   private streaks: Phaser.GameObjects.Image[] = []
   private road!: RoadArt
   private pickups: Phaser.GameObjects.Image[] = []
+  private rare!: Phaser.GameObjects.Image
   private projectiles: Phaser.GameObjects.Image[] = []
   private shell!: Phaser.GameObjects.Image
   private crown!: Phaser.GameObjects.Image
@@ -46,8 +47,9 @@ class PixelCity extends Phaser.Scene {
   create() {
     this.road = new RoadArt(this, scale)
     this.textures.addCanvas('turbo', crate())
-    for (const kind of ['trap', 'shield', 'magnet', 'shell', 'swap', ...bonuses] as const)
+    for (const kind of ['trap', 'shield', 'magnet', 'shell', 'swap', ...bonuses, ...rareKinds] as const)
       this.textures.addCanvas(kind, itemArt(kind))
+    this.rare = this.add.image(0, 0, 'star').setDepth(1.5).setVisible(false)
     this.shell = this.add
       .image(0, 0, 'missile')
       .setDepth(6)
@@ -213,6 +215,24 @@ class PixelCity extends Phaser.Scene {
         .setScale(scale * (boxes[i][2] === 'turbo' ? 0.47 : 0.28) * pulse)
         .setRotation(Math.sin(t * 2 + i) * 0.12)
     })
+    const drop = data.rare
+    this.rare.setVisible(!!drop)
+    if (drop) {
+      const { x, y } = locate(drop.at, drop.offset)
+      const tone = parseInt(itemColors[drop.kind].slice(1), 16)
+      const pulse = Math.sin(t * 6)
+      this.rare
+        .setTexture(drop.kind)
+        .setPosition(x * scale, y * scale)
+        .setScale(scale * (0.36 + pulse * 0.02))
+        .setRotation(-pose.rotation + pulse * 0.08)
+      this.floor.fillStyle(0x160d37, 0.87).fillCircle(x, y, 13)
+      this.floor.lineStyle(1.4, tone, 0.95).strokeCircle(x, y, 13 + pulse * 0.7)
+      for (let j = 0; j < 4; j++) {
+        const a = t * 2.2 + j * Math.PI / 2
+        this.floor.lineStyle(2, 0xfff6bd, 0.9).beginPath().arc(x, y, 16, a, a + 0.45).strokePath()
+      }
+    }
     // Pool the live images, independently of the pickups on the asphalt.
     for (const sprite of this.projectiles) sprite.setVisible(false)
     let index = 0
@@ -233,7 +253,8 @@ class PixelCity extends Phaser.Scene {
     if (shell?.outcome === 'flying') {
       const target = motion(shell.target)
       const point = projectile(this.air, shell, t, target.progress, target.lane, track)
-      this.shell.setPosition(point.x * scale, point.y * scale).setRotation(point.angle + Math.PI / 2)
+      this.shell.setTexture(shell.kind).setPosition(point.x * scale, point.y * scale)
+        .setRotation(shell.kind === 'leaderBomb' ? (t - shell.at) * 9 : point.angle + Math.PI / 2)
     }
     this.crown.setVisible(!!swap && swap.source === data.order[0])
     if (swap) {
@@ -330,7 +351,7 @@ class PixelCity extends Phaser.Scene {
       drivers.value,
       pose,
       this.sprites,
-      [...this.pickups, this.shell, this.crown, ...this.projectiles],
+      [...this.pickups, this.rare, this.shell, this.crown, ...this.projectiles],
       now,
     )
   }

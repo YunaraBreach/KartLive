@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { bonusNames, bonusProblem, bonusRules, bonuses, timing, itemColors } from '../../shared/items'
+import {
+  bonusNames,
+  bonusProblem,
+  bonusRules,
+  bonuses,
+  timing,
+  itemColors,
+  rareKinds,
+  rareNames,
+  rareOdds,
+  firstEligible,
+} from '../../shared/items'
 import { catalog, offers, unavailable } from '../../shared/gifts'
 import { iconUrl } from '../game/itemArt'
 import { drivers, send, snapshot } from '../session'
@@ -11,7 +22,7 @@ const rules = computed(() => bonusRules(snapshot.value?.starters ?? 0))
 const help = {
   missile: 'Vise le pilote juste devant et peut heurter un mur.',
   bomb: 'Traverse le peloton en ligne droite jusqu’au premier mur.',
-  invisible: 'Évite tous les missiles et les bombes pendant 8 s.',
+  invisible: 'Évite les missiles guidés et les deux types de bombes pendant 8 s.',
 }
 const trials = computed(() => {
   const s = snapshot.value
@@ -61,11 +72,10 @@ const champions = computed(() => {
         <span class="glyph">{{ item.symbol }}</span>
         <span
           >{{ item.name }}<small>{{ item.title }} · {{ item.detail }}</small>
-          <small v-if="item.coins"
+          <small
             >{{ item.coins.toLocaleString('fr-FR') }} {{ item.coins === 1 ? 'pièce' : 'pièces' }} ·
             {{ item.price }} €</small
           >
-          <small v-else>Tarif à définir</small>
           <small v-if="problem" class="wait">{{ problem }}</small></span
         >
       </button>
@@ -117,6 +127,25 @@ const champions = computed(() => {
       </button>
     </div>
     <p>Ramassage automatique en course. Clique pour simuler un ramassage avec le pilote sélectionné.</p>
+    <div class="heading trials">
+      <span>Bonus rares gratuits</span><small>1 tirage par tour</small>
+    </div>
+    <div class="samples rare">
+      <div v-for="kind in rareKinds" :key="kind"
+        :style="{ '--accent': itemColors[kind] }"
+        :class="{ available: snapshot?.rare?.kind === kind }">
+        <img :src="iconUrl(kind)" alt="" />
+        {{ rareNames[kind] }}
+        <small>{{ rareOdds[kind] }} % · {{ firstEligible(kind, drivers.length) + 1 }}ᵉ à {{ drivers.length }}ᵉ</small>
+      </div>
+    </div>
+    <p v-if="snapshot?.rare && snapshot.stage === 'race'" class="available-text">
+      Sur la piste · {{ rareNames[snapshot.rare.kind] }}
+    </p>
+    <p>
+      Sur la piste, Géant et Étoile sont réservés au dernier quart du peloton. La bombe vise le
+      premier au moment du ramassage et l’arrête 1,5 s s’il est sans protection.
+    </p>
     <details>
       <summary>Objets sur la piste</summary>
       <div v-for="kind in bonuses" :key="kind">
@@ -133,7 +162,7 @@ const champions = computed(() => {
       </div>
       <div>
         <img :src="iconUrl('shield')" alt="" /><span
-          ><b>Bouclier · 5 s</b>Bloque une caisse piège ou un missile.</span
+          ><b>Bouclier · 5 s</b>Bloque une caisse piège, le missile du leader ou la bombe du leader.</span
         >
       </div>
       <div>
@@ -209,7 +238,8 @@ button {
   gap: 6px;
   margin-top: 8px;
 }
-.samples button {
+.samples button,
+.rare div {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -217,6 +247,20 @@ button {
   gap: 3px;
   padding: 9px 2px;
   font-size: clamp(11px, 3vw, 13px);
+}
+.rare div {
+  border: 1px solid #494060;
+  border-radius: 9px;
+  background: #100e26;
+  color: var(--accent);
+  font-weight: 700;
+}
+.rare div.available {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, #100e26);
+}
+.available-text {
+  color: var(--cyan);
 }
 .samples small {
   margin-top: auto;

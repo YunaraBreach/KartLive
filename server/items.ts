@@ -1,5 +1,7 @@
 import { gridFor, trackFor } from '../shared/courses.ts'
 import { advanceShot, contact } from './projectiles.ts'
+import { drawRare } from './rare.ts'
+import type { Strip } from '../shared/road.ts'
 import {
   bonusProblem,
   bonusRules,
@@ -9,8 +11,9 @@ import {
   isPower,
   powerAt,
   giantScale,
+  firstEligible,
 } from '../shared/items.ts'
-import type { Bonus, Gift, ItemState, Status, Impact } from '../shared/items.ts'
+import type { Bonus, Gift, ItemState, Status, Impact, RareDrop } from '../shared/items.ts'
 import { laps } from '../shared/protocol.ts'
 
 export type Kart = {
@@ -45,15 +48,20 @@ export class RaceItems {
   // The grid has a short safe launch. Hide objects until they can be hit.
   private ready: number[]
   private readonly kartScale: number
+  private readonly lanes: number
   private readonly rules
   private nextShot = 0
+  private rare: RareDrop | null = null
+  private rolledLap = -1
 
   constructor(
     private readonly track = trackFor('city'),
     count = 100,
     round = 1,
   ) {
-    this.kartScale = gridFor(count).kartScale
+    const grid = gridFor(count)
+    this.kartScale = grid.kartScale
+    this.lanes = grid.lanes
     this.rules = bonusRules(count)
     let turbo = round - 1
     this.ready = boxes.map(([, , kind, group]) => {
@@ -79,6 +87,7 @@ export class RaceItems {
     // object already published in a snapshot.
     return {
       boxes: this.ready.map((at) => at <= t),
+      rare: this.rare,
       items: { ...this.state, powers: { ...this.state.powers }, active: { ...this.state.active } },
     }
   }
@@ -105,7 +114,8 @@ export class RaceItems {
     this.apply(id, { shield: t + timing.shield })
   }
 
-  cast(gift: Gift, id: number, t: number, order: number[], cars: Kart[], goal = laps) {
+  cast(kind: Gift | 'leaderBomb', id: number, t: number, order: number[], cars: Kart[], goal = laps) {
+    const gift = kind === 'leaderBomb' ? 'shell' : kind
     const leader = order[0]
     const first = cars[leader],
       sender = cars[id]
@@ -132,7 +142,13 @@ export class RaceItems {
       this.state.usedSwap = [...this.state.usedSwap, id]
       this.state.swapReady = t + timing.swapDelay
     } else {
-      this.state.shell = { ...action, from: sender.progress, offset: sender.offset, outcome: 'flying' }
+      this.state.shell = {
+        ...action,
+        kind: kind === 'leaderBomb' ? kind : 'missile',
+        from: sender.progress,
+        offset: sender.offset,
+        outcome: 'flying',
+      }
       this.state.shellReady = t + timing.shellDelay
     }
   }
@@ -156,6 +172,10 @@ export class RaceItems {
 
   get shots() {
     return this.state.shots
+  }
+
+  get leaderAttack() {
+    return this.state.shell
   }
 
   positions(cars: Kart[], t = 0) {
@@ -278,12 +298,14 @@ export class RaceItems {
     }
     if (shell.outcome !== 'flying' || t + 1e-8 < shell.at + timing.flight) return
     const id = shell.target
-    const blocked = this.absorb(id, t)
+    const hidden = shell.kind === 'leaderBomb' && this.has(id, 'invisible', t)
+    const blocked = hidden || this.absorb(id, t)
+    const protection = hidden ? 'invisible' : this.power(id, t)?.kind ?? 'shield'
     if (!blocked) {
       this.apply(id, { freeze: t + timing.freeze })
       cars[id].speed = 0
     }
-    this.state.shell = { ...shell, outcome: blocked ? 'blocked' : 'hit' }
+    this.state.shell = blocked ? { ...shell, outcome: 'blocked', protection } : { ...shell, outcome: 'hit' }
     return { id, blocked }
   }
 
@@ -292,6 +314,31 @@ export class RaceItems {
     if (kind === 'pad') car.turboUntil = Math.max(car.turboUntil, t + timing.pad)
     this.apply(car.id, { [kind]: t + timing[kind] })
     return true
+  }
+
+  rollRare(t: number, order: number[], cars: Kart[], goal: number, road: Strip[], random: () => number) {
+    const progress = cars[order[0]].progress
+    if (t + 1e-8 < 5 || progress < 0) return
+    if (goal - progress <= 0.3) {
+      this.rare = null
+      return
+    }
+    const lap = Math.floor(progress)
+    if (lap <= this.rolledLap) return
+    this.rolledLap = lap
+    this.rare = drawRare(random, order, cars, road, this.track.length, this.lanes)
+  }
+
+  collectRare(car: Kart, old: number, t: number, order: number[], cars: Kart[], goal: number) {
+    const drop = this.rare
+    if (!drop || Math.abs(car.offset - drop.offset) > 8) return
+    if (Math.floor(old - drop.at) === Math.floor(car.progress - drop.at)) return
+    if (this.has(car.id, 'jump', t) || this.has(car.id, 'ramp', t)) return
+    // Eligibility is evaluated again on contact. An ineligible kart leaves the pickup intact.
+    if (order.indexOf(car.id) < firstEligible(drop.kind, order.length)) return
+    if (this.cast(drop.kind, car.id, t, order, cars, goal)) return
+    this.rare = null
+    return drop.kind
   }
 
   collect(car: Kart, old: number, t: number, order: number[] = []) {

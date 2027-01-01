@@ -25,14 +25,16 @@ const event = computed(() => {
       kind: 'welcome',
       at: welcome.at,
     }
-  if (l)
+  if (l) {
+    const gift = catalog[l.delta > 0 ? 'addLap' : 'removeLap']
     return {
       id: l.id,
-      heading: (l.delta > 0 ? '+1 tour' : '−1 tour') + ' • ' + props.race.laps + ' tours au total',
-      color: catalog[l.delta > 0 ? 'addLap' : 'removeLap'].color,
+      heading: gift.name + ' ' + gift.title + ' • ' + props.race.laps + ' tours au total',
+      color: gift.color,
       kind: 'lap',
       at: l.at,
     }
+  }
   if (!f) return
   return {
     id: f.id,

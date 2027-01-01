@@ -1,4 +1,4 @@
-import { gifts, isPower, timing, type Bonus, type Projectile, type Gift } from '../shared/items.ts'
+import { gifts, isPower, timing, type Bonus, type Projectile, type Gift, type RareKind } from '../shared/items.ts'
 import { holdTime } from '../shared/road.ts'
 import { laps } from '../shared/protocol.ts'
 import type {
@@ -100,6 +100,15 @@ export class Director {
     )
   }
 
+  onRare(t: number, id: number, kind: RareKind) {
+    // A track pickup can replace an automatic cut, never a viewer's interaction.
+    if (this.mode !== 'auto' || this.finalStraight) return
+    if (this.shot && !['duel', 'lead', 'climb'].includes(this.shot.kind)) return
+    const duration = kind === 'leaderBomb' ? timing.flight + timing.freeze : timing[kind]
+    this.take(t, id, kind === 'star' ? 'chase' : 'drone', kind, 0, duration)
+    if (this.shot) this.shot.fromTrack = true
+  }
+
   onWelcome(t: number, id: number) {
     if (this.mode === 'auto' && !this.showingGift(t)) this.take(t, id, 'chase', 'welcome', 0, 4)
   }
@@ -122,7 +131,7 @@ export class Director {
 
   private showingGift(t: number) {
     const shot = this.shot
-    return shot && t < (shot.until ?? 0) && gifts.some((kind) => kind === shot.kind)
+    return shot && !shot.fromTrack && t < (shot.until ?? 0) && gifts.some((kind) => kind === shot.kind)
   }
 
   onCommand(t: number, id: number, command: Command) {
