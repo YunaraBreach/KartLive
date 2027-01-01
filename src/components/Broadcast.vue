@@ -4,7 +4,7 @@ import { events } from '../../shared/events'
 import { courseNames, skies } from '../../shared/courses'
 import { holdTime } from '../../shared/road'
 import { colors, laps } from '../../shared/protocol'
-import { snapshot as race, drivers, connected, full } from '../session'
+import { snapshot as race, drivers, connected, full, link, external } from '../session'
 import { preview } from '../game/garage'
 import { models, skinFor } from '../../shared/prestige'
 import Results from './Results.vue'
@@ -19,6 +19,7 @@ import GiftGuide from './GiftGuide.vue'
 import ItemBanner from './ItemBanner.vue'
 import ShotOverlay from './ShotOverlay.vue'
 
+const interrupted = computed(() => ['retry', 'ended'].includes(link.value.mode))
 const special = computed(() => (race.value?.event ? events[race.value.event] : null))
 const top = computed(
   () =>
@@ -72,7 +73,18 @@ const lap = computed(() => {
           </svg>
           {{ skies[race.course.weather] }}
         </span>
-        <span class="demo"><i></i> SIMULATION</span>
+        <span class="demo" :class="{ active: link.mode === 'live' }"
+          ><i></i
+          >{{
+            link.mode === 'live'
+              ? 'TIKTOK LIVE'
+              : interrupted
+                ? 'HORS LIGNE'
+                : link.mode === 'demo'
+                  ? 'TEST LOCAL'
+                  : 'SIMULATION'
+          }}</span
+        >
       </div>
       <div class="scoreline">
         <div class="city-title">
@@ -90,6 +102,9 @@ const lap = computed(() => {
           <ItemBanner />
         </template>
         <div v-if="!connected" class="cover">Connexion…</div>
+        <div v-else-if="interrupted" class="cover">
+          {{ link.mode === 'retry' ? 'Reconnexion…' : 'Flux arrêté' }}
+        </div>
         <div v-else-if="race?.paused" class="cover">Pause</div>
         <div v-else-if="race?.stage === 'grid'" class="cover starting">
           <div v-if="special" class="special" :style="{ color: special.color }">
@@ -147,11 +162,29 @@ const lap = computed(() => {
           </div>
         </div>
         <div v-if="race" class="feed-bottom">
-          <GiftGuide />
+          <section v-if="external && (!link.enabled || interrupted)" class="instructions">
+            <h2>{{ interrupted ? 'Commandes en pause' : 'Joue dans le chat' }}</h2>
+            <div
+              v-for="[cmd, hint] in [
+                ['!play', 'Rejoins la grille'],
+                ['left / right', 'Change de voie'],
+                ['!boost', 'Accélère'],
+                ['!me', 'Repère ton kart'],
+                ['!éclair', 'Ralentis tes rivaux'],
+              ]"
+              :key="cmd"
+            >
+              <b>{{ cmd }}</b
+              >{{ hint }}
+            </div>
+            <small>Aucun bonus cadeau actif</small>
+          </section>
+          <GiftGuide v-else :live="external" />
           <div class="standings">
             <DailyLeaders :entries="race.daily" :winner="race.stage === 'podium' ? top[0] : undefined" />
             <div class="cta">
-              <template v-if="turn">
+              <strong v-if="interrupted">En pause</strong>
+              <template v-else-if="turn">
                 <strong>{{ turn.command === 'left' ? '← left' : 'right →' }}</strong>
                 <span>Voie visée {{ turn.target + 1 }}</span>
               </template>
@@ -253,6 +286,31 @@ const lap = computed(() => {
   border-radius: 20px;
   background: var(--cyan);
   box-shadow: 0 0 2cqw #4efce0;
+}
+.active i {
+  background: var(--pink);
+  box-shadow: 0 0 2cqw #ff519d;
+}
+.instructions {
+  font: 600 3.65cqw/1.26 'Barlow Condensed';
+  padding: 0 1.4cqw 0 0.6cqw;
+}
+.instructions h2 {
+  margin: 0 0 1.5cqw;
+  font: italic 900 4.3cqw 'Exo 2';
+  text-transform: uppercase;
+}
+.instructions div {
+  display: grid;
+  grid-template-columns: 24cqw 1fr;
+}
+.instructions b {
+  color: var(--cyan);
+}
+.instructions small {
+  color: #c6c1ee;
+  display: block;
+  margin-top: 1.55cqw;
 }
 .scoreline {
   padding: 0 4cqw;

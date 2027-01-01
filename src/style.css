@@ -78,7 +78,7 @@ main {
   position: sticky;
   top: 16px;
   align-self: flex-start;
-  margin-block: auto;
+  margin-block: 0;
   width: min(448px, 43vw, max(360px, calc(56.25vh - 22px)));
   border-radius: 18px;
   box-shadow:

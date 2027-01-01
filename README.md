@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.11.0 utilise uniquement des pilotes et des interactions simulés. Elle n’ouvre aucun LIVE TikTok et ne traite aucun paiement.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.12.0 peut lire les commentaires et les cadeaux d’un LIVE TikTok public. Elle démarre en simulation. La diffusion vidéo et la gestion des paiements restent chez TikTok.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.10.2 à la v0.11.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer `npm run dev` dans le dossier du jeu. Les dépendances restent les mêmes. Utiliser `npm ci` si elles ne sont pas encore installées. Laisser le terminal ouvert pendant la course.
+Pour passer de la v0.11.0 à la v0.12.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer **`npm ci`** et **`npm run dev`** dans le dossier du jeu. Le connecteur TikTok est une nouvelle dépendance. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Dans **Simuler le chat**, garder le pseudo proposé **Cam** ou en choisir un autre, puis cliquer sur **Rejoindre**. Le compteur passe de 30 à 29 bots.
@@ -21,6 +21,30 @@ Pour passer de la v0.10.2 à la v0.11.0, arrêter le serveur avec Ctrl+C, récup
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Commentaires et cadeaux TikTok · v0.12.0
+
+### Essai gratuit sans direct
+
+Dans **[Régie](http://localhost:5173/admin) → TikTok LIVE → Tester hors ligne**, regarde les compteurs pendant une vingtaine de secondes. Trois pilotes entrent en piste, une série de deux Roses déclenche deux turbos espacés et un Finger Heart donne un bouclier. Même si la répétition injecte des notifications en double, le total attendu reste **3 cadeaux et 3 activations**. Clique sur **Quitter le test** pour retrouver la simulation précédente. Les essais de cette répétition restent en mémoire.
+
+### Premier direct
+
+1. Prépare la [vue de diffusion](http://localhost:5173/) au format vertical. Garde la régie hors champ. Le bouton **Connecter** lit les interactions d’un direct existant. Il ne lance aucune diffusion, ne demande aucune clé de stream et ne débloque pas LIVE Studio.
+2. Une fois ton LIVE public démarré, saisis le **@pseudo de ton profil** dans la régie puis clique sur **Connecter**. Utilise le nom d’utilisateur du lien TikTok, par exemple `@kart_exemple`, même si le nom affiché est « Kart Live ».
+3. Vérifie le statut **Connecté** et le bandeau **TIKTOK LIVE**. La grille commence avec 30 bots. Demande à un spectateur d’écrire `!play`, puis `!me` et `left` ou `right` après le départ. Vérifie son nom et le passage à 29 bots. Les commandes `!boost` et `!éclair` sont gratuites. Le serveur lit uniquement les commandes exactes, sans tenir compte de la casse, avec 300 ms entre deux commandes du même compte. `!rose` reste réservé au simulateur.
+4. Commence en **Observation**. Les commentaires pilotent la course et la diffusion présente les commandes gratuites. Les cadeaux éventuellement reçus apparaissent dans le journal sans activer de bonus. Ce réglage ne désactive pas l’achat ou l’envoi de cadeaux dans TikTok. Aucun achat n’est nécessaire pour tester le chat.
+5. Pour les prochains cadeaux, active **Bonus des cadeaux** après avoir vérifié les correspondances et les règles applicables à ton LIVE. Les cadeaux précédents ne sont pas rejoués. Un cadeau reconnu inscrit automatiquement son auteur si la grille le permet. Le guide de la diffusion affiche alors les 15 bonus. Le compteur « Activés » indique combien de bonus sont entrés en jeu.
+6. Clique sur **Déconnecter** pour revenir à la simulation locale. Termine la vidéo séparément dans ton logiciel de diffusion. Fermer la régie laisse le connecteur actif tant que le serveur tourne.
+
+### Limites et diagnostic
+
+- **Pas de connexion** — Vérifie que le compte est en direct public et le pseudo correct. Le [connecteur Node.js non officiel](https://github.com/zerodytrash/TikTok-Live-Connector) utilise Euler Stream pour établir la connexion. Il peut être indisponible ou limité. Le pseudo de la chaîne ou son identifiant de salle peut être transmis au service. KartLive n’utilise aucun mot de passe, cookie de session TikTok ou clé de diffusion. La validation sur un compte en direct reste à faire.
+- **Coupure** — Le jeu se fige pendant les tentatives de reconnexion au même direct, après 5, 15, 30 puis 60 secondes. Les anciennes notifications de démarrage sont ignorées. Les événements manqués pendant une coupure ne sont pas récupérés. Une fin de LIVE, un changement de salle ou l’épuisement des tentatives arrête la liaison.
+- **Cadeaux** — Les noms reçus et le catalogue de la salle servent à reconnaître les cadeaux. Les libellés peuvent varier. Le journal signale les cadeaux inconnus avec leur numéro. Pour fixer les correspondances, définis la variable d’environnement serveur `KARTLIVE_GIFT_IDS` avant `npm run dev`. Exemple fictif sous PowerShell, `$env:KARTLIVE_GIFT_IDS="rose=12345,addLap=67890"`, ou sous macOS, `export KARTLIVE_GIFT_IDS="rose=12345,addLap=67890"`. Remplace les numéros par ceux du journal. Les clés figurent dans [shared/gifts.ts](shared/gifts.ts). Aucun prix ne sert à identifier un cadeau.
+- **Séries et délais** — Le serveur attend le total final des séries et mémorise les 20 000 dernières clés de détection des doublons en mémoire. Chaque unité reconnue attend son tour selon les règles de la course, y compris les recharges. La file accepte 500 unités. Un bonus peut expirer après trois manches, au départ du pilote, à la désactivation des bonus, à la fin de la liaison ou à l’arrêt du serveur. Aucun remboursement automatique. Le journal local indique les refus et les expirations.
+- **Confidentialité et classement** — Les 16 dernières interactions restent dans la régie, sans fichier de chat. Les pseudonymes des pilotes sont publics dans le jeu, limités à 14 caractères et distingués par un suffixe en cas de doublon. Le serveur conserve l’identifiant numérique du spectateur sous forme de texte, le pseudo de course, les statistiques et les récompenses dans SQLite. La simulation reste dans `.kartlive/kartlive.sqlite`. Chaque pseudo de chaîne utilise sa propre base dans `.kartlive/tiktok/`, dans le dossier personnel. Un changement de pseudo de la chaîne ouvre donc un nouveau classement. Un changement de pseudo d’un joueur conserve son profil sur la même chaîne.
+- **Spectateurs** — La régie affiche la valeur instantanée transmise par la salle quand elle est disponible. Les simples arrivées ne créent pas de kart. Le retrait des joueurs repose sur l’inactivité pendant trois courses.
 
 ## Courses événementielles · v0.11.0
 
@@ -37,7 +61,7 @@ Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://loc
 
 ## Profils et inactivité · v0.11.0
 
-**Tester un changement de pseudo** dans la [régie](http://localhost:5173/admin) en ouvrant **Simuler le chat → ID TikTok simulé**. Saisis un numéro fictif comme `7312345678991234567`, choisis un pseudo et clique sur **Rejoindre**. Change le pseudo en gardant le même ID, puis clique sur **Identifier ce pilote**. Le kart, les résultats et les récompenses restent associés au même profil. Sans ID, la simulation utilise le pseudo local, sans distinguer les majuscules. Le futur connecteur TikTok devra fournir un ID stable. La régie ne vérifie aucun compte réel.
+**Tester un changement de pseudo** dans la [régie](http://localhost:5173/admin) en ouvrant **Simuler le chat → ID TikTok simulé**. Saisis un numéro fictif comme `7312345678991234567`, choisis un pseudo et clique sur **Rejoindre**. Change le pseudo en gardant le même ID, puis clique sur **Identifier ce pilote**. Le kart, les résultats et les récompenses restent associés au même profil. Sans ID, la simulation utilise le pseudo local, sans distinguer les majuscules. En mode connecté, le serveur utilise l’ID transmis par le connecteur et masque les commandes simulées.
 
 **En mode Live**, après trois courses complètes sans commande ni cadeau, le pilote quitte la grille au départ suivant. La course de sa dernière interaction ne compte pas dans les trois. Pendant le podium, `!play` ou **Garder ma place** permet encore de rester. Les bots complètent la grille jusqu’à 30 karts. Avec 30 joueurs actifs ou plus, aucun bot n’est ajouté. Un pilote retiré peut revenir avec `!play` et retrouver son historique.
 
@@ -224,7 +248,7 @@ Dans **Simuler le chat**, choisir le pilote qui envoie le cadeau. Attendre trois
 | **Échange royal** | Le pilote échange sa position exacte, son tour et sa voie avec le premier. Chaque pilote garde ses objets. La compensation de départ suit la position échangée. | Une fois par pilote et par course, avec 18 s entre deux échanges sur toute la grille |
 | **Missile du leader** | Il poursuit sa cible pendant 2,4 s, même si un autre kart passe en tête. Sans bouclier, la cible s’immobilise 1,5 s puis repart. | 10 s entre deux tirs sur toute la grille |
 
-Les deux cadeaux utilisent une commande de régie distincte du chat. Ils se bloquent pendant un échange ou un tir du missile du leader, pendant la pause, pour le pilote en tête et dès que le leader a parcouru 70 % du dernier tour. L’échange attend que les deux pilotes soient au sol. Une demande refusée ne consomme aucun bonus. Les essais sont gratuits et aucun compte TikTok ou paiement n’est configuré.
+Les deux cadeaux utilisent une commande de régie distincte du chat. Ils se bloquent pendant un échange ou un tir du missile du leader, pendant la pause, pour le pilote en tête et dès que le leader a parcouru 70 % du dernier tour. L’échange attend que les deux pilotes soient au sol. Une demande refusée ne consomme aucun bonus. La simulation locale ne déclenche aucun achat.
 
 En mode **Auto**, la caméra cadre l’échange, l’arrivée du missile et certains impacts de caisse piège. La mini-carte indique la position de l’autre kart ou du projectile. Les modes manuels conservent leur cadrage. Chaque objet utilise le temps de course partagé par la régie et la diffusion.
 
@@ -278,7 +302,7 @@ Les karts standard ont trois carrosseries, des phares et des traînées colorée
 - Les pilotes anticipent les karts plus lents, vérifient les distances devant et derrière, puis réservent les deux voies pendant un dépassement. La distance de sécurité tient compte du rayon des virages.
 - La course se termine quand le premier pilote boucle le nombre de tours affiché. Le podium reprend les trois premiers du classement à cet instant. La prochaine grille apparaît sept secondes après le podium.
 - Choisir une autre grille dans la régie relance la manche. Si la grille rétrécit, les pilotes humains du podium gardent la priorité, puis les premiers inscrits complètent la grille.
-- La course et les inscriptions restent en mémoire dans le processus Node. Les deux classements sont sauvegardés. La simulation se fige lorsqu’il n’y a plus de client connecté. Fermer puis relancer le serveur efface les inscriptions.
+- La course et les inscriptions restent en mémoire dans le processus Node. Les deux classements sont sauvegardés. La simulation locale se fige lorsqu’il n’y a plus de client connecté. Une course reliée au LIVE continue côté serveur. Fermer puis relancer le serveur efface les inscriptions.
 
 ### Commandes de la régie
 
@@ -294,7 +318,7 @@ Choisir le pseudo qui émet la commande, puis utiliser le champ de chat ou les b
 | `!rose` | Simuler un cadeau et activer le turbo pendant 5 secondes |
 | `!éclair` ou `!eclair` | Ralentir les autres karts pendant 2 secondes |
 
-Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L’éclair est disponible toutes les 15 s pour l’ensemble de la course. Les durées de turbo ne s’additionnent pas. Aucune plateforme externe ne reçoit les pseudos.
+Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L’éclair est disponible toutes les 15 s pour l’ensemble de la course. Les durées de turbo ne s’additionnent pas. Les commandes saisies dans le simulateur restent locales.
 
 ## Développement
 
@@ -314,6 +338,7 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `src/game/champion.ts` dessine la berline du vainqueur. `src/game/powerFX.ts` anime les transformations, les traînées et les écrasements.
 - `src/game/itemArt.ts` et `src/game/itemFX.ts` dessinent les objets et animent les effets à partir des états du serveur.
 - `server/race.ts` gère les manches, les trajectoires et le classement à 30 pas par seconde.
+- `server/tiktok.ts` gère la connexion et les reprises. `server/tiktokEvents.ts` associe les commentaires et cadeaux aux pilotes et applique les règles du jeu.
 - `server/live.ts` transmet 15 états par seconde via Socket.IO. Le client interpole les positions.
 - `shared/protocol.ts` définit les événements et les contrôles acceptés.
 

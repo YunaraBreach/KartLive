@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { catalog, offers, type Offer } from '../../shared/gifts'
 
+defineProps<{ live?: boolean }>()
+
 // Short captions for the phone-sized broadcast. The console keeps the full descriptions.
 const shortEffects: Partial<Record<Offer, string>> = {
   triple: 'Turbo ×3',
@@ -35,7 +37,8 @@ const rows = offers.map((key) => {
         <path fill="#ffe354" d="M7 4h2v11H7zM0 5h16v1H0z" />
         <path fill="#fff9cd" d="M7 4h2v3H7z" />
       </svg>
-      1 cadeau <span>=</span> 1 bonus
+      <template v-if="live">Bonus cadeaux · selon disponibilité</template
+      ><template v-else>1 cadeau <span>=</span> 1 bonus</template>
     </h2>
     <ul>
       <li

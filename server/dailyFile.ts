@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -41,8 +42,18 @@ export function openDailyWins(
   file = join(homedir(), '.kartlive', 'daily.json'),
   now: () => number = Date.now,
 ) {
+  return openBoard(join(dirname(file), 'kartlive.sqlite'), now, file)
+}
+
+// A channel cannot select a path or import a simulated profile.
+export function openTikTokWins(handle: string, root = join(homedir(), '.kartlive')) {
+  const key = createHash('sha256').update(handle.toLowerCase()).digest('hex')
+  return openBoard(join(root, 'tiktok', key + '.sqlite'), Date.now)
+}
+
+function openBoard(file: string, now: () => number, legacyFile?: string) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  const db = new DatabaseSync(join(dirname(file), 'kartlive.sqlite'))
+  const db = new DatabaseSync(file)
   db.exec(`
     PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS players(
@@ -92,7 +103,7 @@ export function openDailyWins(
       }
     : { completed: 0, next: null, podium: [] }
   if (!state) {
-    const legacy = load(file)
+    const legacy = legacyFile ? load(legacyFile) : undefined
     commit(legacy ? importScores(legacy) : [], season)
   }
   const profiles = db

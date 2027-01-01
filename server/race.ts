@@ -94,6 +94,10 @@ export class Race {
     if (this.lastActive.get(key) !== n) this.profileRevision++
     this.lastActive.set(key, n)
   }
+  noteGift(driver: Driver) {
+    // A queued gift counts as activity even if a cooldown outlasts this lap.
+    this.touch(driver)
+  }
   profiles() {
     return Object.fromEntries(
       this.drivers.flatMap((d, i) =>
@@ -170,6 +174,15 @@ export class Race {
 
   private laneOffset(lane: number) {
     return laneOffset(lane, this.grid.lanes)
+  }
+
+  // Reserve aliases for both the current grid and signups during the podium.
+  occupiedNames(exceptId: string) {
+    return new Set(
+      [...this.drivers, ...this.waiting]
+        .filter((d) => d.tiktokId !== exceptId)
+        .map((d) => d.name.toLowerCase()),
+    )
   }
 
   private pendingNames() {
@@ -541,7 +554,7 @@ export class Race {
         if (rose) this.special.roseReady[id] = car.roseReady = t + timing.roseDelay
         else car.boostReady = t + timing.boostDelay
         car.turboUntil = Math.max(car.turboUntil, this.elapsed + (rose ? 5 : 3))
-        message = rose ? 'Rose simulée • Turbo 5 s' : 'Turbo activé • 3 s'
+        message = rose ? 'Rose • Turbo 5 s' : 'Turbo activé • 3 s'
         break
       }
       case '!eclair':

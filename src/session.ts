@@ -1,3 +1,4 @@
+import { localLink, type LinkAction, type LinkInfo } from '../shared/tiktok'
 import { computed, ref, shallowRef } from 'vue'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
@@ -21,7 +22,28 @@ export const full = computed(() => {
 })
 export const connected = ref(false)
 export const error = ref('')
-const socket: Socket<ServerEvents, ClientEvents> = io({ transports: ['websocket'] })
+export const link = shallowRef<LinkInfo>(localLink())
+export const external = computed(() => ['live', 'demo', 'retry', 'ended'].includes(link.value.mode))
+const socket: Socket<ServerEvents, ClientEvents> = io({
+  transports: ['websocket'],
+  auth: { admin: /^\/admin\/?$/.test(location.pathname) },
+})
+socket.on('link', (data) => {
+  if (link.value.mode !== data.mode) {
+    error.value = ''
+    linkIssue.value = ''
+  }
+  link.value = data
+})
+
+export const linkIssue = ref('')
+export function adjust(action: LinkAction) {
+  if (!connected.value) return
+  linkIssue.value = ''
+  socket.timeout(2500).emit('linkAction', action, (timeout, reason) => {
+    linkIssue.value = timeout ? 'Régie sans réponse.' : (reason ?? '')
+  })
+}
 
 socket.on('profiles', (rows) => {
   profiles.value = rows

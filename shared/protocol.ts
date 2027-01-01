@@ -1,3 +1,4 @@
+import type { LinkAction, LinkInfo } from './tiktok.ts'
 import type { EventKind, Meteor, Stats } from './events.ts'
 import { offers, type Offer, type Specials } from './gifts.ts'
 import type { Welcome } from './prestige.ts'
@@ -130,12 +131,14 @@ export interface Snapshot {
 }
 
 export interface ServerEvents {
+  link: (info: LinkInfo) => void
   roster: (drivers: Driver[]) => void
   profiles: (profiles: Record<number, Stats & { idle: number }>) => void
   frame: (snapshot: Snapshot) => void
 }
 
 export interface ClientEvents {
+  linkAction: (action: LinkAction, reply: (error?: string) => void) => void
   control: (action: Control, reply: (error?: string) => void) => void
 }
 

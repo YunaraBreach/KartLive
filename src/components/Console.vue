@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import TikTokPanel from './TikTokPanel.vue'
 import LaneGuide from './LaneGuide.vue'
 import GiftControls from './GiftControls.vue'
 import AudioControls from './AudioControls.vue'
@@ -13,6 +14,8 @@ import type { Command } from '../../shared/protocol'
 import { events, eventInterval, idleLimit } from '../../shared/events'
 import {
   profiles,
+  external,
+  link,
   connected,
   drivers,
   error,
@@ -137,6 +140,10 @@ function submit() {
       <a href="/" target="_blank" rel="noopener">Voir le flux ↗</a>
     </header>
     <fieldset :disabled="!connected || !race">
+      <TikTokPanel />
+      <p v-if="external && error" class="issue" role="alert">{{ error }}</p>
+    </fieldset>
+    <fieldset :disabled="!connected || !race || link.mode === 'retry' || link.mode === 'ended'">
       <section class="card">
         <div class="row">
           <h2>Course {{ race?.raceNumber ?? '—' }}</h2>
@@ -159,7 +166,7 @@ function submit() {
             <span>1 sur {{ eventInterval }}</span>
           </template>
         </div>
-        <div class="row density">
+        <div v-if="!external" class="row density">
           <span>Grille</span>
           <div class="choices" role="group" aria-label="Grille de départ">
             <button :aria-pressed="live" @click="!live && send({ type: 'density', count: 'live' })">
@@ -181,8 +188,8 @@ function submit() {
           <strong>{{ drivers.length }} karts</strong>
         </div>
         <p v-if="live">
-          <b>Live simulé</b> · Les {{ liveBotLimit }} premiers joueurs remplacent les bots. Ensuite, la
-          grille s’agrandit jusqu’à {{ maxDrivers }} pilotes.
+          <b>{{ external ? 'Grille dynamique' : 'Live simulé' }}</b> · Les {{ liveBotLimit }} premiers
+          joueurs remplacent les bots. Ensuite, la grille s’agrandit jusqu’à {{ maxDrivers }} pilotes.
         </p>
         <p v-else>Test à effectif fixe · Les bots occupent toutes les places libres.</p>
         <div class="conditions">
@@ -203,7 +210,7 @@ function submit() {
             </select>
           </label>
         </div>
-        <p>Changer de grille ou de circuit relance la même manche. Seules les arrivées comptent.</p>
+        <p>Changer de circuit relance la même manche. Seules les arrivées comptent.</p>
         <div class="buttons">
           <button @click="send({ type: race?.paused ? 'resume' : 'pause' })">
             {{ race?.paused ? '▶ Reprendre' : 'Ⅱ Pause' }}
@@ -213,7 +220,7 @@ function submit() {
       </section>
       <CameraControls />
       <AudioControls />
-      <section class="card">
+      <section v-if="!external" class="card">
         <div class="row">
           <h2>Simuler le chat</h2>
           <span v-if="full" class="count">Grille complète</span>
@@ -349,7 +356,8 @@ function submit() {
       </section>
     </fieldset>
     <footer>
-      <span>Simulation hors TikTok · Aucun paiement</span>
+      <span v-if="external && link.mode !== 'demo'">TikTok · Classement séparé</span>
+      <span v-else>Simulation hors TikTok · Aucun paiement</span>
       <span>{{ timer(race?.elapsed ?? 0) }}</span>
     </footer>
   </section>
