@@ -3,7 +3,7 @@ import { bonuses, boxes, timing, powerAt, giantScale, rareKinds, itemColors } fr
 import { colors, snapshotInterval } from '../../shared/protocol'
 import type { Snapshot } from '../../shared/protocol'
 import { soundFrame } from '../audio'
-import { drivers, snapshot } from '../session'
+import { drivers, snapshot } from '../feed'
 import { RoadArt } from './roadArt'
 import { itemArt } from './itemArt'
 import { kartFX, projectile, shotFX } from './itemFX'

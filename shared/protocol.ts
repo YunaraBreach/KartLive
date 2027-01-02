@@ -1,5 +1,6 @@
+import type { PhoneAction, PhoneStatus } from './phone.ts'
 import type { LinkAction, LinkInfo } from './tiktok.ts'
-import type { EventKind, Meteor, Stats } from './events.ts'
+import { idleLimit, type EventKind, type Meteor, type Stats } from './events.ts'
 import { offers, type Offer, type Specials } from './gifts.ts'
 import type { Welcome } from './prestige.ts'
 import { bonuses, type Gift, type Bonus, type ItemState, type RareDrop, type RareKind } from './items.ts'
@@ -130,7 +131,17 @@ export interface Snapshot {
   lightningReady: number
 }
 
+export function gridFull(race: Snapshot, drivers: Driver[], profiles: Record<number, { idle: number }>) {
+  const limit = race.density === 'live' ? maxDrivers : race.density
+  const leaving =
+    race.stage === 'podium' && race.density === 'live'
+      ? Object.values(profiles).filter((p) => p.idle >= idleLimit).length
+      : 0
+  return drivers.filter((d) => !d.bot).length - leaving + race.waiting.length >= limit
+}
+
 export interface ServerEvents {
+  phone: (status: PhoneStatus) => void
   link: (info: LinkInfo) => void
   roster: (drivers: Driver[]) => void
   profiles: (profiles: Record<number, Stats & { idle: number }>) => void
@@ -138,6 +149,7 @@ export interface ServerEvents {
 }
 
 export interface ClientEvents {
+  phoneAction: (action: PhoneAction, reply: (error?: string) => void) => void
   linkAction: (action: LinkAction, reply: (error?: string) => void) => void
   control: (action: Control, reply: (error?: string) => void) => void
 }

@@ -1,8 +1,9 @@
 import type { Server as HttpServer } from 'node:http'
 import { Server } from 'socket.io'
-import { tick } from '../shared/protocol.ts'
+import { gridFull, tick } from '../shared/protocol.ts'
 import type { ClientEvents, ServerEvents } from '../shared/protocol.ts'
 import { TikTokLink, type Source } from './tiktok.ts'
+import { PhoneShare, type PhoneOptions } from './phone.ts'
 import { Race } from './race.ts'
 import { openDailyWins } from './dailyFile.ts'
 
@@ -11,6 +12,7 @@ export function attachRace(
   simulation = new Race('live', Math.random, openDailyWins()),
   source?: Source,
   makeRace?: (handle: string) => Race,
+  phoneOptions?: PhoneOptions,
 ) {
   const io = new Server<ClientEvents, ServerEvents>(http, {
     serveClient: false,
@@ -28,7 +30,7 @@ export function attachRace(
     simulation,
     () => {
       publish()
-      broadcast()
+      broadcast(true)
     },
     source,
     makeRace,
@@ -42,9 +44,15 @@ export function attachRace(
     io.except('admin').emit('link', { ...link.info, history: [] })
   }
 
+  const phone = new PhoneShare(
+    (status) => io.to('admin').emit('phone', status),
+    () => broadcast(true),
+    phoneOptions,
+  )
   let roster = simulation.drivers
+  let profiles = simulation.profiles()
   let revision = simulation.profileRevision
-  function broadcast() {
+  function broadcast(sync = false) {
     const race = link.race
     if (roster !== race.drivers) {
       revision = -1
@@ -53,14 +61,23 @@ export function attachRace(
     }
     if (revision !== race.profileRevision) {
       revision = race.profileRevision
-      io.emit('profiles', race.profiles())
+      profiles = race.profiles()
+      io.emit('profiles', profiles)
     }
-    io.emit('frame', race.snapshot())
+    const frame = race.snapshot()
+    io.emit('frame', frame)
+    if (phone.connected) phone.push(frame, roster, gridFull(frame, roster, profiles), link.info, sync)
   }
 
   io.on('connection', (socket) => {
     const admin = socket.handshake.auth?.admin === true
-    if (admin) void socket.join('admin')
+    if (admin) {
+      void socket.join('admin')
+      socket.emit('phone', phone.status)
+    }
+    socket.on('phoneAction', (action, reply) => {
+      if (typeof reply === 'function') reply(admin ? phone.action(action) : 'Ouvre la régie.')
+    })
     socket.emit('link', admin ? link.info : { ...link.info, history: [] })
     socket.on('linkAction', (input, reply) => {
       if (typeof reply !== 'function') return
@@ -87,7 +104,7 @@ export function attachRace(
     const now = performance.now()
     const delta = Math.min(0.25, (now - previous) / 1000)
     previous = now
-    if (!io.engine.clientsCount && !link.isLive) return
+    if (!io.engine.clientsCount && !phone.connected && !link.isLive) return
     if (now - lastPoll >= 200) {
       lastPoll = now
       link.poll()
@@ -103,6 +120,7 @@ export function attachRace(
   }, 16)
   http.once('close', () => {
     clearInterval(clock)
+    phone.stop()
     link.close()
   })
   return io

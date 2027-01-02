@@ -1,6 +1,6 @@
 # KartLive · Grand Prix
 
-Prototype de course de karts autonome en 2D, au format vertical 9:16. La régie et la vue de diffusion partagent une seule course sur le même ordinateur. La v0.12.0 peut lire les commentaires et les cadeaux d’un LIVE TikTok public. Elle démarre en simulation. La diffusion vidéo et la gestion des paiements restent chez TikTok.
+Prototype de course de karts autonome en 2D, au format vertical 9:16. La v0.12.1 permet de garder la régie sur l’ordinateur et d’afficher la même course sur un téléphone via un QR code. KartLive démarre en simulation et peut lire les commentaires et les cadeaux d’un LIVE TikTok public. La diffusion vidéo et la gestion des paiements restent chez TikTok.
 
 ## Lancer sur Mac ou Windows
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Pour passer de la v0.11.0 à la v0.12.0, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer **`npm ci`** et **`npm run dev`** dans le dossier du jeu. Le connecteur TikTok est une nouvelle dépendance. Laisser le terminal ouvert pendant la course.
+Pour passer à la v0.12.1, arrêter le serveur avec Ctrl+C, récupérer `main` avec **Pull** dans GitKraken, puis lancer **`npm ci`** et **`npm run dev`** dans le dossier du jeu. Cette version ajoute une dépendance pour générer le QR code localement. Laisser le terminal ouvert pendant la course.
 
 1. Ouvrir la [régie locale](http://localhost:5173/admin). La course démarre après un décompte de trois secondes.
 2. Dans **Simuler le chat**, garder le pseudo proposé **Cam** ou en choisir un autre, puis cliquer sur **Rejoindre**. Le compteur passe de 30 à 29 bots.
@@ -21,6 +21,31 @@ Pour passer de la v0.11.0 à la v0.12.0, arrêter le serveur avec Ctrl+C, récup
 4. Ouvrir la [vue de diffusion](http://localhost:5173/) dans une seconde fenêtre. Les commandes de la régie modifient aussi cette vue.
 
 Pour tester dans OBS, ajouter une source navigateur avec l’adresse `http://localhost:5173/`, largeur **1080**, hauteur **1920**. La régie reste en dehors de la source. À ce format, le lien d’accès à la régie est masqué. Garder la mention « Simulation » pendant les essais.
+
+## Diffusion mobile · v0.12.1
+
+### Essai sur téléphone sans lancer de LIVE
+
+1. Relie le téléphone et l’ordinateur à la même box sur un réseau privé de confiance. L’ordinateur peut utiliser un câble Ethernet. Garde le téléphone en Wi-Fi.
+2. Sur le PC ou le Mac, ouvre [la régie](http://localhost:5173/admin). Dans **Écran mobile**, choisis le réseau de ta box si plusieurs cartes sont proposées. Clique sur **Afficher le QR code**. La préparation de la page peut prendre quelques secondes.
+3. Scanne le code avec l’appareil photo du téléphone. Ouvre le lien dans le navigateur où tu comptes rester. Le premier onglet connecté utilise le code. Attends **Téléphone connecté** dans la régie.
+4. Tiens le téléphone en portrait. Choisis **Plein écran avec son** ou **Continuer sans son**. Touche la piste pour rétablir le plein écran si le navigateur l’a quitté. Sur un écran plus haut que le 9:16, le jeu laisse des bandes en haut et en bas pour conserver tout le circuit et le classement. Si le navigateur refuse le plein écran, la course reste visible dans l’onglet.
+5. Sur l’ordinateur, clique sur **TikTok LIVE → Tester hors ligne**. La mention **TEST LOCAL** et les trois pilotes fictifs doivent apparaître sur le téléphone. Clique sur **Quitter le test** avant de passer en direct.
+
+### Diffuser avec Jeu mobile
+
+- Branche le téléphone, ajuste le délai de mise en veille, active **Ne pas déranger** et ferme les autres onglets. Le navigateur peut refuser le maintien automatique de l’écran allumé en HTTP.
+- Au moment de diffuser, ouvre **TikTok → + → LIVE → Jeu mobile**. Garde le mode portrait. Vérifie le titre, le sujet, la caméra désactivée, le micro et le son de l’appareil. Vérifie ce que TikTok propose de partager. Si Android permet de choisir une seule application, sélectionne le navigateur du jeu. Sinon, tout ce qui s’affiche à l’écran risque d’être diffusé.
+- Démarre toi-même le LIVE et reviens à la course. Sur l’ordinateur, connecte le **@pseudo** une fois le direct public actif, comme expliqué ci-dessous. Commence en **Observation** et vérifie la commande `!play`. Fais vérifier l’image et le son depuis un autre appareil. La capture du son interne et les options de partage dépendent du téléphone et de TikTok.
+- Pour terminer, arrête le LIVE dans TikTok. Dans la régie, déconnecte le chat puis clique sur **Écran mobile → Arrêter**. Ce dernier bouton coupe uniquement le partage local. Il ne termine pas le direct TikTok.
+
+### Réseau et confidentialité
+
+- Le partage est désactivé au démarrage. Il ouvre un serveur HTTP distinct sur l’adresse IPv4 privée choisie et le port TCP 5174. Utilise uniquement un réseau de confiance, car la liaison locale est en clair. Garde le lien et le QR code privés. Ne redirige aucun port sur la box et ne lance pas Vite avec `--host`.
+- Le code expire au bout de cinq minutes ou à la première connexion. L’onglet reçoit une clé de reprise distincte. Le partage reste disponible pendant la course. En cas de courte coupure, reviens au même onglet dans les cinq minutes. Pour changer d’appareil ou de navigateur, arrête le partage et génère un nouveau code. Fermer la régie ne coupe pas un partage en cours. Arrêter le serveur le coupe.
+- Seule la vue de course est accessible sur le téléphone. Les pseudos et les scores affichés font partie du flux. Les identifiants TikTok, le journal du chat, les profils et les commandes de régie restent sur l’ordinateur.
+- **Aucune adresse** — Vérifie que le PC est connecté à la box, puis clique sur **Actualiser**. Choisis la carte Wi-Fi ou Ethernet de la box. Les réseaux invités, les cartes virtuelles et certains VPN peuvent empêcher la connexion.
+- **Page inaccessible** — Vérifie que les appareils peuvent communiquer. Si le pare-feu le demande, autorise Node.js pour le réseau privé uniquement. Si le port 5174 est déjà occupé, ferme l’autre instance de partage. Le port 5173 reste réservé à l’ordinateur.
 
 ## Commentaires et cadeaux TikTok · v0.12.0
 
@@ -339,6 +364,7 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 - `src/game/itemArt.ts` et `src/game/itemFX.ts` dessinent les objets et animent les effets à partir des états du serveur.
 - `server/race.ts` gère les manches, les trajectoires et le classement à 30 pas par seconde.
 - `server/tiktok.ts` gère la connexion et les reprises. `server/tiktokEvents.ts` associe les commentaires et cadeaux aux pilotes et applique les règles du jeu.
+- `server/phone.ts` gère les invitations et les connexions en lecture seule. `server/phoneAssets.ts` compile la page `mobile.html` en mémoire à la demande. `src/Mobile.vue` affiche le même composant de course que la régie via `src/feed.ts`.
 - `server/live.ts` transmet 15 états par seconde via Socket.IO. Le client interpole les positions.
 - `shared/protocol.ts` définit les événements et les contrôles acceptés.
 
@@ -351,4 +377,4 @@ Un pilote peut réutiliser le turbo du chat après 7 s et la rose après 6 s. L�
 
 Arrêter le serveur de développement avant la prévisualisation. Les deux utilisent le port 5173. Le dossier `dist/` seul ne suffit pas pour jouer, car le serveur Socket.IO est attaché à Vite.
 
-**Portée locale.** La régie est une interface locale sans authentification. Tout client local autorisé peut envoyer les commandes. Garder le serveur sur localhost. Ne pas l’exposer à Internet ni y ajouter de secrets dans le code ou les fichiers versionnés.
+**Portée locale.** La régie est une interface locale sans authentification. Tout client local autorisé peut envoyer les commandes. Garder la régie et le serveur Vite sur localhost. Le partage mobile utilise son propre serveur. Ne pas l’exposer à Internet ni y ajouter de secrets dans le code ou les fichiers versionnés.

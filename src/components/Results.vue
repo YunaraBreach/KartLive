@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import BotIcon from './BotIcon.vue'
-import { drivers } from '../session'
+import { drivers } from '../feed'
 import { avatar, preview } from '../game/garage'
 import { metals, models, skinFor, tier, titles } from '../../shared/prestige'
 import type { Snapshot } from '../../shared/protocol'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { courseNames } from '../../shared/courses'
-import { snapshot } from '../session'
+import { snapshot } from '../feed'
 import WeatherLayer from './WeatherLayer.vue'
 import { mountGame } from '../game/PixelCity'
 

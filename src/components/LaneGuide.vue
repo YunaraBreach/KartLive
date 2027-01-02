@@ -3,7 +3,9 @@ import { computed } from 'vue'
 import { gridFor, trackFor } from '../../shared/courses'
 import { firstEligible, itemColors, rareNames } from '../../shared/items'
 import { laneAt, movesTo, upcoming, turnDelay, holdTime } from '../../shared/road'
-import { snapshot, send, drivers } from '../session'
+import { snapshot } from '../feed'
+
+const emit = defineEmits<{ turn: [command: 'left' | 'right'] }>()
 
 const props = defineProps<{ id: number; controls?: boolean }>()
 const view = computed(() => {
@@ -52,16 +54,6 @@ const view = computed(() => {
     hint: direction + (Math.abs(delta) > 1 ? ' ×' + Math.abs(delta) : ''),
   }
 })
-function turn(command: 'left' | 'right') {
-  const pilot = drivers.value[props.id]
-  if (pilot)
-    send({
-      type: 'chat',
-      command,
-      name: pilot.name,
-      ...(pilot.tiktokId ? { tiktokId: pilot.tiktokId } : {}),
-    })
-}
 </script>
 <template>
   <div v-if="view" class="guide" :class="{ controls }" :style="{ '--tone': view.tone }">
@@ -79,7 +71,7 @@ function turn(command: 'left' | 'right') {
         type="button"
         aria-label="left"
         :disabled="view.blocked || view.target <= 0"
-        @click="turn('left')"
+        @click="emit('turn', 'left')"
       >
         ← left
       </button>
@@ -99,7 +91,7 @@ function turn(command: 'left' | 'right') {
         type="button"
         aria-label="right"
         :disabled="view.blocked || view.target >= view.lanes - 1"
-        @click="turn('right')"
+        @click="emit('turn', 'right')"
       >
         right →
       </button>

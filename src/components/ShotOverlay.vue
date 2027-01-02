@@ -5,7 +5,7 @@ import { trackFor, world } from '../../shared/courses'
 import { bonusNames, giftNames, itemColors, rareNames } from '../../shared/items'
 import { shellPoint } from '../game/itemFX'
 import { packId } from '../game/camera'
-import { drivers, snapshot } from '../session'
+import { drivers, snapshot } from '../feed'
 
 import { metals, tier } from '../../shared/prestige'
 const shot = computed(() => snapshot.value?.camera.shot)

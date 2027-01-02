@@ -1,6 +1,6 @@
 {
   "name": "kartlive",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
-    "test": "node --import tsx --test tests/race.test.ts tests/live.test.ts tests/camera.test.ts tests/courses.test.ts tests/items.test.ts tests/labels.test.ts tests/arsenal.test.ts tests/sound.test.ts tests/powers.test.ts tests/road.test.ts tests/daily.test.ts tests/prestige.test.ts tests/rare.test.ts tests/season.test.ts tests/tiktok.test.ts",
+    "test": "node --import tsx --test tests/race.test.ts tests/live.test.ts tests/camera.test.ts tests/courses.test.ts tests/items.test.ts tests/labels.test.ts tests/arsenal.test.ts tests/sound.test.ts tests/powers.test.ts tests/road.test.ts tests/daily.test.ts tests/prestige.test.ts tests/rare.test.ts tests/season.test.ts tests/tiktok.test.ts tests/phone.test.ts",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview"
   },
@@ -18,6 +18,7 @@
     "@fontsource/exo-2": "^6.0.0",
     "@fontsource/press-start-2p": "^6.0.0",
     "phaser": "^3.90.0",
+    "qrcode-generator": "2.0.4",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
     "tiktok-live-connector": "2.7.0",

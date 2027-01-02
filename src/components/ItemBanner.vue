@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { bonusNames, itemColors, timing, powerAt, giftNames } from '../../shared/items'
 import LaneGuide from './LaneGuide.vue'
 import { iconUrl } from '../game/itemArt'
-import { drivers, snapshot } from '../session'
+import { drivers, snapshot } from '../feed'
 
 const guide = computed(() => {
   const s = snapshot.value

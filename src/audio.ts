@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue'
-import { snapshot, connected } from './session'
+import { snapshot, connected } from './feed'
 import { RaceMix } from './game/soundMix'
 import { SoundCues } from './game/soundCues'
 import type { Snapshot } from '../shared/protocol'

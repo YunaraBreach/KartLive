@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue'
-import { snapshot } from '../session'
+import { snapshot } from '../feed'
 import { snapshotInterval } from '../../shared/protocol'
 
 const canvas = ref<HTMLCanvasElement>()

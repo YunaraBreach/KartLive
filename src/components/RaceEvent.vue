@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { drivers } from '../session'
+import { drivers } from '../feed'
 import { avatar } from '../game/garage'
 import { metals, titles } from '../../shared/prestige'
 import { catalog, eventDuration } from '../../shared/gifts'

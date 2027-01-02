@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import PhonePanel from './PhonePanel.vue'
 import TikTokPanel from './TikTokPanel.vue'
 import LaneGuide from './LaneGuide.vue'
 import GiftControls from './GiftControls.vue'
@@ -140,6 +141,7 @@ function submit() {
       <a href="/" target="_blank" rel="noopener">Voir le flux ↗</a>
     </header>
     <fieldset :disabled="!connected || !race">
+      <PhonePanel />
       <TikTokPanel />
       <p v-if="external && error" class="issue" role="alert">{{ error }}</p>
     </fieldset>
@@ -313,7 +315,7 @@ function submit() {
             }}
           </p>
         </div>
-        <LaneGuide v-if="id >= 0" :id="id" controls />
+        <LaneGuide v-if="id >= 0" :id="id" controls @turn="play" />
         <div class="buttons powers">
           <button :disabled="!active || id < 0" @click="play('!boost')">
             <svg viewBox="0 0 24 24" fill="#ffdd4c"><path d="M12 1h8l-6 8h6L6 24l4-11H4z" /></svg>
